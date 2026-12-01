@@ -18,6 +18,9 @@ MonoBehaviour:
   blockGoldBase: 2
   blockGoldGrowth: 1.07
   bossInterval: 25
+  bossHpMultiplier: 3
+  bossGoldMultiplier: 20
+  bossGems: 10
   layerInterval: 50
   ores:
   - name: "\uD759"
@@ -37,7 +40,7 @@ MonoBehaviour:
     goldMultiplier: 8
     hpMultiplier: 1.5
     gems: 0
-    color: {r: 0.8509804, g: 0.7019608, b: 0.54901963, a: 1}
+    color: {r: 0.8627451, g: 0.8627451, b: 0.92156863, a: 1}
   - name: "\uAE08"
     chance: 0.02
     goldMultiplier: 25
@@ -68,6 +71,12 @@ MonoBehaviour:
   rowClearDelay: 0.05
   toolBaseDamage: 4
   toolGradeGrowth: 2.4
+  gachaCost: 20
+  gachaGradeChances:
+  - 0.6
+  - 0.3
+  - 0.09
+  - 0.01
   powGrowth: 1.14
   powCostBase: 8
   powCostGrowth: 1.17
@@ -78,10 +87,16 @@ MonoBehaviour:
   monPerLevel: 0.08
   monCostBase: 15
   monCostGrowth: 1.2
+  permCostBase: 2
+  permCostPerLevel: 2
   permPowPerLevel: 0.3
   permSpdPerLevel: 0.1
   permMonPerLevel: 0.3
   offlineMinSeconds: 30
   offlineMaxSeconds: 7200
   offlineEfficiency: 0.5
+  rebirthScale: 0.5
+  rebirthDepthDivisor: 5
+  rebirthDepthOffset: 3
+  rebirthExponent: 1.25
   startGems: 100

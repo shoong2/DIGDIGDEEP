@@ -26,6 +26,8 @@ namespace DigDeep
         [SerializeField] Camera worldCamera;
         [Tooltip("UI에서 지층이 보이는 영역. 카메라가 이 영역에 맞춰 위치를 잡는다")]
         [SerializeField] RectTransform field;
+        [Tooltip("블록 그림")]
+        [SerializeField] BlockSkin skin;
         [Tooltip("암반 글씨용")]
         [SerializeField] TMP_FontAsset font;
 
@@ -133,7 +135,9 @@ namespace DigDeep
                 BlockData b = row.blocks[c];
                 if (b.hp <= 0) continue;
                 BlockView v = _pool.Get();
-                v.Bind(depth, c, BlockCenter(depth, c, cfg.cols), BodyColor(depth), cfg.ores[b.oreIndex].color);
+                int layer = cfg.LayerIndexAt(depth);
+                v.Bind(depth, c, BlockCenter(depth, c, cfg.cols), skin.SpriteFor(layer, b.oreIndex, depth),
+                       Tint(depth, b.oreIndex));
                 views[c] = v;
             }
         }
@@ -150,19 +154,19 @@ namespace DigDeep
         void Refresh(int depth, BlockView[] views)
         {
             RowData row = _session.Strata.GetRow(depth);
-            Color body = BodyColor(depth);
             for (int c = 0; c < views.Length; c++)
             {
                 if (views[c] == null) continue;
-                views[c].SetColor(body);
                 BlockData b = row.blocks[c];
+                views[c].SetColor(Tint(depth, b.oreIndex));
                 views[c].SetBar((float)(b.hp / b.maxHp), true);   // 깎인 블록이면 어느 줄이든 보인다
             }
         }
 
-        Color BodyColor(int depth)
+        /// 지층 물들임에 깊이 어둡기를 곱한다
+        Color Tint(int depth, int oreIndex)
         {
-            Color c = _session.Config.LayerAt(depth).body;
+            Color c = skin.TintFor(_session.Config.LayerIndexAt(depth), oreIndex);
             float dark = Mathf.Min(DarkenMax, (depth - _session.State.depth - DarkenFrom) * DarkenPerRow);
             if (dark > 0f) c = Color.Lerp(c, Color.black, dark);
             return c;

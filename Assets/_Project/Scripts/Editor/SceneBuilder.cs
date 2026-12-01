@@ -21,6 +21,8 @@ namespace DigDeep.EditorTools
         const string ScenePath = Root + "/Scenes/Main.unity";
         const string ConfigPath = Root + "/ScriptableObjects/BalanceConfig.asset";
         const string ToolsFolder = Root + "/ScriptableObjects/Tools";
+        const string SkinPath = Root + "/ScriptableObjects/BlockSkin.asset";
+        const string BlockArt = Root + "/Art/Blocks/";
         const string FontSourcePath = Root + "/Fonts/NanumSquareB.otf";
         const string FontAssetPath = Root + "/Fonts/NanumSquareB SDF.asset";
         const string TmpSettingsPath = "Assets/TextMesh Pro/Resources/TMP Settings.asset";
@@ -75,6 +77,7 @@ namespace DigDeep.EditorTools
                 Tool("Tool_Drill",    "드릴",         "아래로 3칸 관통 · 빠른 하강",     2.0f, 0.7f, ToolPatternKind.Deep,   1.4f),
                 Tool("Tool_Dynamite", "다이너마이트", "주변 3×2 폭발 · 느리지만 넓게",   0.7f, 1.1f, ToolPatternKind.Blast,  2.2f),
             };
+            BlockSkin skin = Skin();
             _font = LoadOrCreateFont();
             _rounded = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
             _knob = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
@@ -99,6 +102,12 @@ namespace DigDeep.EditorTools
             Set(hits, "game", game); Set(hits, "font", _font);
             var rings = new GameObject("BlastRings").AddComponent<BlastRingView>();
             Set(rings, "game", game);
+            // 연출: 이벤트만 구독하므로 지워도 게임은 돈다
+            var debris = new GameObject("Debris").AddComponent<DebrisFX>();
+            Set(debris, "game", game);
+            var shake = new GameObject("CameraShake").AddComponent<CameraShake>();
+            Set(shake, "game", game);
+            Set(shake, "worldCamera", cam);
 
             // 소리: Assets/_Project/Audio의 파일을 이름으로 SoundLibrary에 연결한다 (비어 있으면 무음)
             SoundLibraryTools.Link();
@@ -133,13 +142,20 @@ namespace DigDeep.EditorTools
             var relay = banner.gameObject.AddComponent<BannerRelay>();
             Set(relay, "game", game);
             Set(relay, "banner", banner);
-            BuildHud(safe, game, sound);
+            RectTransform goldIcon = BuildHud(safe, game, sound);
             BuildPanel(safe, game, banner);
+            // 코인은 HUD·패널 위, 오프라인 팝업 아래로 날아간다
+            var coinLayer = Rect(canvasRt, "Coins", Vector2.zero, Vector2.one);
+            var coins = coinLayer.gameObject.AddComponent<CoinFX>();
+            Set(coins, "game", game);
+            Set(coins, "worldCamera", cam);
+            Set(coins, "goldIcon", goldIcon);
             BuildOfflinePopup(canvasRt, game);
 
             Set(strata, "game", game);
             Set(strata, "worldCamera", cam);
             Set(strata, "field", field);
+            Set(strata, "skin", skin);
             Set(strata, "font", _font);
 
             // 빠진 참조가 있으면 저장하지 않는다 - 플레이해서야 알게 되는 것을 막는다
@@ -163,7 +179,8 @@ namespace DigDeep.EditorTools
 
         // ─────────────────────────── HUD ───────────────────────────
 
-        static void BuildHud(RectTransform safe, GameController game, SoundManager sound)
+        /// <returns>골드 칩 아이콘 (코인이 날아갈 곳)</returns>
+        static RectTransform BuildHud(RectTransform safe, GameController game, SoundManager sound)
         {
             var hud = Panel(safe, "HUD", HudBg);
             Anchor(hud, new Vector2(0f, 1f), Vector2.one, new Vector2(0f, -HudHeight), Vector2.zero);
@@ -203,6 +220,7 @@ namespace DigDeep.EditorTools
             Set(toggle, "sound", sound);
             Set(toggle, "button", mute);
             Set(toggle, "label", muteText);
+            return (RectTransform)cash.transform.parent.Find("Icon");
         }
 
         static TMP_Text Chip(RectTransform hud, string name, int index, Color iconColor, string letter, bool diamond)
@@ -580,6 +598,40 @@ namespace DigDeep.EditorTools
             EditorUtility.SetDirty(t);
             AssetDatabase.SaveAssets();
             return t;
+        }
+
+        /// 블록 그림. 비어 있을 때만 채운다 - 인스펙터에서 바꾼 그림·색은 덮어쓰지 않는다.
+        /// 지층 6개를 흙·돌·모래 그림 세 장으로 돌려 쓰고, 깊은 지층은 돌을 물들여 구분한다.
+        static BlockSkin Skin()
+        {
+            BlockSkin skin = LoadOrCreate<BlockSkin>(SkinPath);
+            if (skin.layers == null || skin.layers.Length == 0)
+            {
+                skin.layers = new[]
+                {
+                    LayerSkin("Dirt", Color.white),                     // 흙층
+                    LayerSkin("Stone", Color.white),                    // 자갈층
+                    LayerSkin("Sand", new Color(0.88f, 0.84f, 0.76f)),  // 석회암층 (그림이 밝아 눈부시지 않게)
+                    LayerSkin("Stone", new Color(0.62f, 0.58f, 0.68f)), // 현무암층
+                    LayerSkin("Stone", new Color(0.95f, 0.55f, 0.45f)), // 화산층
+                    LayerSkin("Stone", new Color(0.70f, 0.80f, 1.00f)), // 수정층
+                };
+            }
+            if (skin.ores == null || skin.ores.Length == 0)
+                skin.ores = new[] { null, Art("Coal"), Art("Iron"), Art("Gold"), Art("Diamond") };
+            if (skin.surface == null) skin.surface = Art("Grass");
+            EditorUtility.SetDirty(skin);
+            AssetDatabase.SaveAssets();
+            return skin;
+        }
+
+        static BlockSkin.LayerSkin LayerSkin(string art, Color tint) => new BlockSkin.LayerSkin { sprite = Art(art), tint = tint };
+
+        static Sprite Art(string name)
+        {
+            var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(BlockArt + name + ".png");
+            if (sprite == null) throw new System.InvalidOperationException("블록 그림이 없습니다: " + BlockArt + name + ".png");
+            return sprite;
         }
 
         static T LoadOrCreate<T>(string path) where T : ScriptableObject
