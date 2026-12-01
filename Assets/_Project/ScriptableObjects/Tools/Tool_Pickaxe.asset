@@ -13,8 +13,9 @@ MonoBehaviour:
   m_Name: Tool_Pickaxe
   m_EditorClassIdentifier: DigDeep.Runtime::DigDeep.ToolData
   displayName: "\uACE1\uAD2D\uC774"
-  description: "\uD55C \uCE78\uC744 \uC138\uAC8C"
+  description: "\uD55C \uCE78\uC744 \uC138\uAC8C \xB7 \uC554\uBC18\uC5D0 \uAC00\uC7A5
+    \uAC15\uD568"
   rate: 2.4
   damageMultiplier: 1
   pattern: 0
-  bossMultiplier: 1
+  bossMultiplier: 1.5

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Tool_Drill
   m_EditorClassIdentifier: DigDeep.Runtime::DigDeep.ToolData
   displayName: "\uB4DC\uB9B4"
-  description: "\uC544\uB798\uB85C 3\uCE78 \uAD00\uD1B5"
+  description: "\uC544\uB798\uB85C 3\uCE78 \uAD00\uD1B5 \xB7 \uBE60\uB978 \uD558\uAC15"
   rate: 2
   damageMultiplier: 0.7
   pattern: 2

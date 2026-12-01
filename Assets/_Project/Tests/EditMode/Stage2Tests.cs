@@ -18,10 +18,11 @@ namespace DigDeep.Tests
             _cfg = ScriptableObject.CreateInstance<BalanceConfig>();
             _tools = new[]
             {
-                MakeTool(ToolPatternKind.Single, 2.4f, 1f),
-                MakeTool(ToolPatternKind.Wide, 1.6f, 0.55f),
-                MakeTool(ToolPatternKind.Deep, 2.0f, 0.7f),
-                MakeTool(ToolPatternKind.Blast, 0.7f, 1.1f),
+                // 실제 에셋과 같은 값 (SceneBuilder 기본값)
+                MakeTool(ToolPatternKind.Single, 2.4f, 1f,   1.5f),
+                MakeTool(ToolPatternKind.Wide,   1.6f, 0.8f, 1.0f),
+                MakeTool(ToolPatternKind.Deep,   2.0f, 0.7f, 1.4f),
+                MakeTool(ToolPatternKind.Blast,  0.7f, 1.1f, 2.2f),
             };
         }
 
@@ -32,12 +33,13 @@ namespace DigDeep.Tests
             foreach (var t in _tools) Object.DestroyImmediate(t);
         }
 
-        static ToolData MakeTool(ToolPatternKind kind, float rate, float mult)
+        static ToolData MakeTool(ToolPatternKind kind, float rate, float mult, float boss)
         {
             var t = ScriptableObject.CreateInstance<ToolData>();
             t.pattern = kind;
             t.rate = rate;
             t.damageMultiplier = mult;
+            t.bossMultiplier = boss;
             return t;
         }
 
@@ -139,22 +141,42 @@ namespace DigDeep.Tests
             Assert.AreEqual(0, session.Squad.GroundRow(0));
         }
 
-        [Test]
-        public void Wide_tool_clears_a_row_faster_than_pickaxe_at_same_grade()
+        /// 같은 등급(B) 1개만 장착했을 때 20m까지 걸리는 평균 시간(초)
+        float AverageTimeTo20m(int type)
         {
-            float TimeToDepth(int type)
+            float total = 0f;
+            for (int seed = 1; seed <= 5; seed++)
             {
                 var s = PlayerState.CreateNew(_cfg);
                 s.equipped[0] = ToolSlot.Of(2, type);
-                var session = NewSession(s, seed: 3);
+                var session = NewSession(s, seed);
                 float t = 0f;
-                while (s.depth < 15 && t < 600f) { session.Tick(1f / 60f); t += 1f / 60f; }
-                return t;
+                while (s.depth < 20 && t < 600f) { session.Tick(1f / 60f); t += 1f / 60f; }
+                total += t;
             }
+            return total / 5f;
+        }
 
-            float pickaxe = TimeToDepth(0);
-            Assert.Less(TimeToDepth(3), pickaxe, "다이너마이트(면)가 곡괭이보다 빨라야 한다");
-            Assert.Less(TimeToDepth(1), pickaxe, "삽(가로)이 곡괭이보다 빨라야 한다");
+        [Test]
+        public void Area_tools_dig_normal_rows_faster_than_pickaxe()
+        {
+            float pickaxe = AverageTimeTo20m(0);
+            Assert.Less(AverageTimeTo20m(1), pickaxe, "삽은 흙에서 곡괭이보다 빨라야 한다");
+            Assert.Less(AverageTimeTo20m(2), pickaxe, "드릴은 곡괭이보다 빨라야 한다");
+            Assert.Less(AverageTimeTo20m(3), pickaxe, "다이너마이트는 곡괭이보다 빨라야 한다");
+        }
+
+        /// 암반에서는 패턴 대신 배율로 친다: 초당 피해 = 횟수 × 피해 배율 × 암반 배율
+        static float BedrockDps(ToolData t) => t.rate * t.damageMultiplier * t.bossMultiplier;
+
+        [Test]
+        public void Pickaxe_is_strongest_and_shovel_weakest_on_bedrock()
+        {
+            float pickaxe = BedrockDps(_tools[0]), shovel = BedrockDps(_tools[1]);
+            for (int i = 1; i < 4; i++)
+                Assert.Greater(pickaxe, BedrockDps(_tools[i]) * 1.5f, "곡괭이는 암반에서 다른 도구보다 확실히 강해야 한다");
+            for (int i = 2; i < 4; i++)
+                Assert.Less(shovel, BedrockDps(_tools[i]), "삽은 암반에서 가장 약해야 한다");
         }
 
         // ─────────────────────────── 뽑기 ───────────────────────────

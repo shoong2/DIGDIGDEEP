@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Tool_Dynamite
   m_EditorClassIdentifier: DigDeep.Runtime::DigDeep.ToolData
   displayName: "\uB2E4\uC774\uB108\uB9C8\uC774\uD2B8"
-  description: "\uC8FC\uBCC0 3\xD72 \uD3ED\uBC1C"
+  description: "\uC8FC\uBCC0 3\xD72 \uD3ED\uBC1C \xB7 \uB290\uB9AC\uC9C0\uB9CC \uB113\uAC8C"
   rate: 0.7
   damageMultiplier: 1.1
   pattern: 3

@@ -67,10 +67,11 @@ namespace DigDeep.EditorTools
             // 순서 = ToolSlot.typeIndex. 세이브가 이 순서에 묶이므로 바꾸지 않는다
             var tools = new Object[]
             {
-                Tool("Tool_Pickaxe",  "곡괭이",       "한 칸을 세게",       2.4f, 1.0f,  ToolPatternKind.Single, 1.0f),
-                Tool("Tool_Shovel",   "삽",           "좌우 3칸을 한 번에", 1.6f, 0.55f, ToolPatternKind.Wide,   1.6f),
-                Tool("Tool_Drill",    "드릴",         "아래로 3칸 관통",    2.0f, 0.7f,  ToolPatternKind.Deep,   1.4f),
-                Tool("Tool_Dynamite", "다이너마이트", "주변 3×2 폭발",      0.7f, 1.1f,  ToolPatternKind.Blast,  2.2f),
+                // 역할: 곡괭이 = 암반 전문, 삽 = 흙을 넓게, 드릴 = 빠른 하강, 다이너마이트 = 느리지만 넓게
+                Tool("Tool_Pickaxe",  "곡괭이",       "한 칸을 세게 · 암반에 가장 강함", 2.4f, 1.0f, ToolPatternKind.Single, 1.5f),
+                Tool("Tool_Shovel",   "삽",           "흙을 좌우 3칸씩 · 암반에 약함",   1.6f, 0.8f, ToolPatternKind.Wide,   1.0f),
+                Tool("Tool_Drill",    "드릴",         "아래로 3칸 관통 · 빠른 하강",     2.0f, 0.7f, ToolPatternKind.Deep,   1.4f),
+                Tool("Tool_Dynamite", "다이너마이트", "주변 3×2 폭발 · 느리지만 넓게",   0.7f, 1.1f, ToolPatternKind.Blast,  2.2f),
             };
             _font = LoadOrCreateFont();
             _rounded = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");

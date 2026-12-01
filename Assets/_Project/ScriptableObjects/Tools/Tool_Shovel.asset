@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: Tool_Shovel
   m_EditorClassIdentifier: DigDeep.Runtime::DigDeep.ToolData
   displayName: "\uC0BD"
-  description: "\uC88C\uC6B0 3\uCE78\uC744 \uD55C \uBC88\uC5D0"
+  description: "\uD759\uC744 \uC88C\uC6B0 3\uCE78\uC529 \xB7 \uC554\uBC18\uC5D0 \uC57D\uD568"
   rate: 1.6
-  damageMultiplier: 0.55
+  damageMultiplier: 0.8
   pattern: 1
-  bossMultiplier: 1.6
+  bossMultiplier: 1
