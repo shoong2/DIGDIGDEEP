@@ -16,6 +16,7 @@ namespace DigDeep
 
         [NonSerialized] public int shownLevel = -1;
         [NonSerialized] public int shownState = -1;   // 0 = 살 수 없음, 1 = 살 수 있음, 2 = 최대
+        [NonSerialized] public int shownPerm = -1;    // 영구 강화가 오르면 배율 표시도 바뀐다
     }
 
     /// <summary>강화 탭: 파워/속도/수익 카드 3개와 테스트용 자동 강화 토글.</summary>
@@ -53,9 +54,11 @@ namespace DigDeep
                 bool maxed = UpgradeSystem.IsMaxed(cfg, s, card.kind);
                 int state = maxed ? 2 : UpgradeSystem.CanBuy(cfg, s, card.kind) ? 1 : 0;
 
-                if (level != card.shownLevel)
+                int perm = s.perm.Get(card.kind);
+                if (level != card.shownLevel || perm != card.shownPerm)
                 {
                     card.shownLevel = level;
+                    card.shownPerm = perm;
                     card.levelText.text = $"{Descriptions[(int)card.kind]} · Lv {level}{(maxed ? " (MAX)" : "")}";
                     double m = Formulas.Multiplier(cfg, s, card.kind);
                     card.valueText.text = "×" + (m < 1000 ? m.ToString("0.00") : NumberFormat.Short(m));

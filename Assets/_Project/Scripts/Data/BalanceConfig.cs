@@ -88,7 +88,10 @@ namespace DigDeep
         public double monPerLevel = 0.08;
         public double monCostBase = 15, monCostGrowth = 1.2;
 
-        [Header("영구 강화 배율 (4단계에서 사용)")]
+        [Header("영구 강화 (환생석)")]
+        [Tooltip("비용 = 기본 + 레벨당 증가 × 현재 레벨")]
+        public int permCostBase = 2;
+        public int permCostPerLevel = 2;
         public double permPowPerLevel = 0.3;
         public double permSpdPerLevel = 0.1;
         public double permMonPerLevel = 0.3;

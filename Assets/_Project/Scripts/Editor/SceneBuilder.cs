@@ -413,7 +413,7 @@ namespace DigDeep.EditorTools
 
         static void BuildRebirthPage(RectTransform page, GameController game)
         {
-            const float CardH = 340;
+            const float CardH = 250, PermTop = CardH + 16, PermH = 250;
             var view = page.gameObject.AddComponent<RebirthTabView>();
             Set(view, "game", game);
 
@@ -421,32 +421,68 @@ namespace DigDeep.EditorTools
             Anchor(card, new Vector2(0f, 1f), Vector2.one, new Vector2(0, -CardH), Vector2.zero);
             card.gameObject.AddComponent<Outline>().effectColor = CardLine;
 
-            var max = Text(card, "MaxDepth", "", 40, Ink, TextAlignmentOptions.Left);
-            Anchor(max, new Vector2(0f, 1f), Vector2.one, new Vector2(30, -78), new Vector2(-30, -18));
-            var gain = Text(card, "Gain", "", 40, Ink, TextAlignmentOptions.Left);
-            Anchor(gain, new Vector2(0f, 1f), Vector2.one, new Vector2(30, -140), new Vector2(-30, -80));
-            var rebirth = Button(card, "Rebirth", "", 44, Orb, Color.white, out TMP_Text rebirthText);
-            Anchor((RectTransform)rebirth.transform, new Vector2(0f, 1f), Vector2.one, new Vector2(24, -262), new Vector2(-24, -152));
+            var max = Text(card, "MaxDepth", "", 36, Ink, TextAlignmentOptions.Left);
+            Anchor(max, new Vector2(0f, 1f), new Vector2(0.5f, 1f), new Vector2(26, -68), new Vector2(0, -14));
+            var gain = Text(card, "Gain", "", 36, Ink, TextAlignmentOptions.Right);
+            Anchor(gain, new Vector2(0.5f, 1f), Vector2.one, new Vector2(0, -68), new Vector2(-26, -14));
+            var rebirth = Button(card, "Rebirth", "", 42, Orb, Color.white, out TMP_Text rebirthText);
+            Anchor((RectTransform)rebirth.transform, new Vector2(0f, 1f), Vector2.one, new Vector2(24, -178), new Vector2(-24, -76));
             StyleButton(rebirth, Orb, OrbDark);
-            var note = Text(card, "Note", "깊이·골드·기본 강화는 초기화돼요. 도구·보석·환생석은 유지돼요.", 28, Muted, TextAlignmentOptions.Center);
-            note.textWrappingMode = TextWrappingModes.Normal;
-            Anchor(note, Vector2.zero, new Vector2(1f, 0f), new Vector2(24, 10), new Vector2(-24, 72));
+            var note = Text(card, "Note", "깊이·골드·기본 강화는 초기화, 도구·보석·환생석·영구 강화는 유지돼요.", 26, Muted, TextAlignmentOptions.Center);
+            Anchor(note, Vector2.zero, new Vector2(1f, 0f), new Vector2(16, 14), new Vector2(-16, 62));
 
-            var perm = Text(page, "PermPlaceholder", "환생석으로 하는 영구 강화는 4단계에서 추가됩니다.", 30, Muted, TextAlignmentOptions.Center);
-            perm.textWrappingMode = TextWrappingModes.Normal;
-            Anchor(perm, new Vector2(0f, 1f), Vector2.one, new Vector2(0, -CardH - 120), new Vector2(0, -CardH - 20));
+            BuildPermanentCards(page, game, PermTop, PermH);
 
             Set(view, "maxDepthText", max);
             Set(view, "gainText", gain);
             Set(view, "rebirthButton", rebirth);
             Set(view, "buttonText", rebirthText);
 
-            var button = Button(page, "Reset", "처음부터 다시 하기", 38, Hex(0xB9AD96), Color.white, out TMP_Text label);
-            Anchor((RectTransform)button.transform, Vector2.zero, new Vector2(1f, 0f), new Vector2(0, 0), new Vector2(0, 100));
+            var button = Button(page, "Reset", "처음부터 다시 하기", 34, Hex(0xB9AD96), Color.white, out TMP_Text label);
+            Anchor((RectTransform)button.transform, Vector2.zero, new Vector2(1f, 0f), new Vector2(0, 0), new Vector2(0, 84));
             var reset = button.gameObject.AddComponent<ResetButton>();
             Set(reset, "game", game);
             Set(reset, "button", button);
             Set(reset, "label", label);
+        }
+
+        /// 영구 강화 카드 3장: 이름, 설명, "Lv n · +x%", 환생석 비용 버튼
+        static void BuildPermanentCards(RectTransform page, GameController game, float top, float height)
+        {
+            const float Gap = 24;
+            string[] names = { "파워+", "속도+", "수익+" };
+            string[] descs = { "영구 채굴력", "영구 속도", "영구 골드" };
+            var view = page.gameObject.AddComponent<PermanentUpgradeView>();
+            Set(view, "game", game);
+            var so = new SerializedObject(view);
+            var cards = so.FindProperty("cards");
+            cards.arraySize = 3;
+
+            for (int i = 0; i < 3; i++)
+            {
+                var card = Panel(page, "Perm_" + names[i], Color.white, _rounded);
+                Anchor(card, new Vector2(i / 3f, 1f), new Vector2((i + 1) / 3f, 1f),
+                       new Vector2(i == 0 ? 0 : Gap / 2, -top - height), new Vector2(i == 2 ? 0 : -Gap / 2, -top));
+                card.gameObject.AddComponent<Outline>().effectColor = CardLine;
+
+                var title = Text(card, "Title", names[i], 42, Ink, TextAlignmentOptions.Center);
+                Anchor(title, new Vector2(0f, 1f), Vector2.one, new Vector2(8, -60), new Vector2(-8, -10));
+                var desc = Text(card, "Desc", descs[i], 30, Muted, TextAlignmentOptions.Center);
+                Anchor(desc, new Vector2(0f, 1f), Vector2.one, new Vector2(8, -98), new Vector2(-8, -60));
+                var value = Text(card, "Value", "", 32, Muted, TextAlignmentOptions.Center);
+                Anchor(value, new Vector2(0f, 1f), Vector2.one, new Vector2(8, -136), new Vector2(-8, -98));
+                var button = Button(card, "Buy", "", 36, Orb, Color.white, out TMP_Text buttonText);
+                Anchor((RectTransform)button.transform, Vector2.zero, new Vector2(1f, 0f), new Vector2(16, 14), new Vector2(-16, 104));
+                StyleButton(button, Orb, OrbDark);
+
+                var e = cards.GetArrayElementAtIndex(i);
+                e.FindPropertyRelative("kind").enumValueIndex = i;
+                e.FindPropertyRelative("levelText").objectReferenceValue = desc;
+                e.FindPropertyRelative("valueText").objectReferenceValue = value;
+                e.FindPropertyRelative("button").objectReferenceValue = button;
+                e.FindPropertyRelative("buttonText").objectReferenceValue = buttonText;
+            }
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         static void Placeholder(RectTransform page, string message)
