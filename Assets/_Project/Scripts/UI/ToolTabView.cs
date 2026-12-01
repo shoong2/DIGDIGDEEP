@@ -73,6 +73,7 @@ namespace DigDeep
                 int grade = ToolInventory.Merge(s, _selected, i);
                 _selected = -1;
                 banner.Show(Grades.Name(grade) + " 합성!");
+                UiSound.Play(Sfx.Merge);
             }
             else _selected = tapped.IsEmpty ? -1 : i;
 
@@ -100,6 +101,7 @@ namespace DigDeep
             int got = _session.PullTools(count);
             if (got == 0) banner.Show("가방이 가득 찼어요");
             else if (got < count) banner.Show($"{got}개만 들어갔어요 (가방 가득)");
+            if (got > 0) UiSound.Play(Sfx.Gacha);
             _selected = -1;
             _dirty = true;
         }

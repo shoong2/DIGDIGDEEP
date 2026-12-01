@@ -17,7 +17,10 @@ namespace DigDeep
             foreach (UpgradeCard card in cards)
             {
                 StatKind k = card.kind;
-                card.button.onClick.AddListener(() => PermanentUpgradeSystem.TryBuy(_session.Config, _session.State, k));
+                card.button.onClick.AddListener(() =>
+                {
+                    if (PermanentUpgradeSystem.TryBuy(_session.Config, _session.State, k)) UiSound.Play(Sfx.Upgrade);
+                });
             }
         }
 

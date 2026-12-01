@@ -100,6 +100,12 @@ namespace DigDeep.EditorTools
             var rings = new GameObject("BlastRings").AddComponent<BlastRingView>();
             Set(rings, "game", game);
 
+            // 소리: Assets/_Project/Audio의 파일을 이름으로 SoundLibrary에 연결한다 (비어 있으면 무음)
+            SoundLibraryTools.Link();
+            var sound = new GameObject("Sound").AddComponent<SoundManager>();
+            Set(sound, "game", game);
+            Set(sound, "library", SoundLibraryTools.LoadOrCreateLibrary());
+
             var es = new GameObject("EventSystem");
             es.AddComponent<EventSystem>();
             WireUiInput(es.AddComponent<InputSystemUIInputModule>());
@@ -127,7 +133,7 @@ namespace DigDeep.EditorTools
             var relay = banner.gameObject.AddComponent<BannerRelay>();
             Set(relay, "game", game);
             Set(relay, "banner", banner);
-            BuildHud(safe, game);
+            BuildHud(safe, game, sound);
             BuildPanel(safe, game, banner);
             BuildOfflinePopup(canvasRt, game);
 
@@ -157,7 +163,7 @@ namespace DigDeep.EditorTools
 
         // ─────────────────────────── HUD ───────────────────────────
 
-        static void BuildHud(RectTransform safe, GameController game)
+        static void BuildHud(RectTransform safe, GameController game, SoundManager sound)
         {
             var hud = Panel(safe, "HUD", HudBg);
             Anchor(hud, new Vector2(0f, 1f), Vector2.one, new Vector2(0f, -HudHeight), Vector2.zero);
@@ -189,11 +195,19 @@ namespace DigDeep.EditorTools
             Set(view, "stoneText", stone);
             Set(view, "speedButton", speed);
             Set(view, "speedText", speedText);
+
+            // 소리 버튼: 재화 칩과 배속 버튼 사이
+            var mute = Button(hud, "Sound", "소리 켬", 34, new Color(1f, 1f, 1f, 0.14f), Color.white, out TMP_Text muteText);
+            Anchor((RectTransform)mute.transform, new Vector2(1f, 0f), new Vector2(1f, 0.5f), new Vector2(-416, 14), new Vector2(-262, -6));
+            var toggle = mute.gameObject.AddComponent<SoundToggleView>();
+            Set(toggle, "sound", sound);
+            Set(toggle, "button", mute);
+            Set(toggle, "label", muteText);
         }
 
         static TMP_Text Chip(RectTransform hud, string name, int index, Color iconColor, string letter, bool diamond)
         {
-            const float Width = 230, Gap = 16;
+            const float Width = 200, Gap = 14;   // 오른쪽에 소리·배속 버튼 자리
             var chip = Panel(hud, name, new Color(1f, 1f, 1f, 0.1f), _rounded);
             float x = 30 + index * (Width + Gap);
             Anchor(chip, new Vector2(0f, 0f), new Vector2(0f, 0.5f), new Vector2(x, 14), new Vector2(x + Width, -6));
