@@ -48,6 +48,7 @@ namespace DigDeep
 
             _startupReward = OfflineReward.Claim(config, state, NowMs);
             Session = new GameSession(config, state, tools, new System.Random());
+            Session.OnRebirth += _ => Save();   // 환생 직후 바로 저장 (도중에 꺼져도 초기화가 반쯤 남지 않게)
             Save();
         }
 

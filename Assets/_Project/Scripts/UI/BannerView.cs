@@ -6,7 +6,7 @@ namespace DigDeep
     /// <summary>필드 위쪽에 잠깐 뜨는 큰 글씨 (합성, 가방 가득 등). 새 배너가 오면 앞의 것을 덮는다.</summary>
     public class BannerView : MonoBehaviour
     {
-        const float ShowTime = 1f;
+        const float ShowTime = 1.5f;   // 프로토타입은 1초였지만 휴대폰에서 읽기에 짧았다
         const float FadeSpeed = 1f / 0.25f;
         const float PopScale = 0.8f;
 

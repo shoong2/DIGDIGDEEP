@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 
 namespace DigDeep
@@ -25,6 +26,8 @@ namespace DigDeep
         [SerializeField] Camera worldCamera;
         [Tooltip("UI에서 지층이 보이는 영역. 카메라가 이 영역에 맞춰 위치를 잡는다")]
         [SerializeField] RectTransform field;
+        [Tooltip("암반 글씨용")]
+        [SerializeField] TMP_FontAsset font;
 
         public static Vector3 BlockCenter(int depth, int col, int cols)
             => new Vector3(col + 0.5f - cols * 0.5f, -depth - 0.5f, 0f);
@@ -33,6 +36,7 @@ namespace DigDeep
         readonly List<int> _drop = new List<int>();
         readonly Vector3[] _corners = new Vector3[4];
         SimplePool<BlockView> _pool;
+        BedrockView _bedrock;   // 암반 간격(25)이 화면 행 수보다 커서 동시에 하나만 보인다
         GameSession _session;
         float _cam;
 
@@ -43,10 +47,12 @@ namespace DigDeep
         {
             _session = game.Session;
             _pool = new SimplePool<BlockView>(BlockView.Create(transform), transform, (RowsBelow + 1) * _session.Config.cols);
+            _bedrock = BedrockView.Create(transform, _session.Config.cols, font);
             BuildBackdrop();
 
             _session.OnBlockHit += HandleHit;
             _session.OnDepthChanged += HandleDepthChanged;
+            _session.OnRebirth += HandleRebirth;
 
             _cam = _session.State.depth;
             SyncWindow();
@@ -58,6 +64,17 @@ namespace DigDeep
             if (_session == null) return;
             _session.OnBlockHit -= HandleHit;
             _session.OnDepthChanged -= HandleDepthChanged;
+            _session.OnRebirth -= HandleRebirth;
+        }
+
+        /// 환생: 지층을 전부 걷어내고 지상(0m)부터 다시 그린다. 카메라도 곧바로 지상으로.
+        void HandleRebirth(int gain)
+        {
+            _drop.Clear();
+            _drop.AddRange(_rows.Keys);
+            foreach (int d in _drop) ReleaseRow(d);
+            _cam = _session.State.depth;
+            SyncWindow();
         }
 
         void BuildBackdrop()
@@ -102,6 +119,15 @@ namespace DigDeep
             BalanceConfig cfg = _session.Config;
             RowData row = _session.Strata.GetRow(depth);
             var views = new BlockView[cfg.cols];
+            _rows[depth] = views;
+
+            if (row.bedrock)
+            {
+                if (row.blocks[0].hp > 0)
+                    _bedrock.Show(depth, new Vector3(0f, -depth - 0.5f, 0f), (float)(row.blocks[0].hp / row.blocks[0].maxHp));
+                return;
+            }
+
             for (int c = 0; c < cfg.cols; c++)
             {
                 BlockData b = row.blocks[c];
@@ -110,7 +136,6 @@ namespace DigDeep
                 v.Bind(depth, c, BlockCenter(depth, c, cfg.cols), BodyColor(depth), cfg.ores[b.oreIndex].color);
                 views[c] = v;
             }
-            _rows[depth] = views;
         }
 
         void ReleaseRow(int depth)
@@ -118,6 +143,7 @@ namespace DigDeep
             foreach (BlockView v in _rows[depth])
                 if (v != null) { v.Hide(); _pool.Return(v); }
             _rows.Remove(depth);
+            if (_bedrock.Depth == depth) _bedrock.Hide();
         }
 
         /// 깊이에 따른 어둡기와 체력 바(현재 행만)를 다시 칠한다.
@@ -145,6 +171,16 @@ namespace DigDeep
 
         void HandleHit(BlockHit hit)
         {
+            if (hit.bedrock)
+            {
+                if (_bedrock.Depth != hit.depth) return;
+                if (hit.destroyed) { _bedrock.Hide(); return; }
+                BlockData rock = _session.Strata.GetRow(hit.depth).blocks[0];
+                _bedrock.PlayHit();
+                _bedrock.SetHp((float)(rock.hp / rock.maxHp));
+                return;
+            }
+
             if (!_rows.TryGetValue(hit.depth, out BlockView[] views)) return;
             BlockView v = views[hit.col];
             if (v == null) return;

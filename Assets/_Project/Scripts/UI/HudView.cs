@@ -38,8 +38,9 @@ namespace DigDeep
             {
                 _depth = s.depth;
                 depthText.text = _depth + "m";
-                layerText.text = cfg.LayerAt(_depth).name;
-                float ratio = (float)(_depth % cfg.bossInterval) / cfg.bossInterval;
+                layerText.text = cfg.IsBedrockRow(_depth) ? "암반" : cfg.LayerAt(_depth).name;
+                // 다음 암반까지 진행도. 암반 앞에 서 있으면 가득 찬 상태로 보인다
+                float ratio = cfg.IsBedrockRow(_depth) ? 1f : (float)(_depth % cfg.bossInterval) / cfg.bossInterval;
                 progressFill.anchorMax = new Vector2(ratio, 1f);
             }
             if (s.cash != _cash) { _cash = s.cash; cashText.text = NumberFormat.Short(_cash); }

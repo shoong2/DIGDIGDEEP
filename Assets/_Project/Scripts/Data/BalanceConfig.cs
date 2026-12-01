@@ -32,8 +32,14 @@ namespace DigDeep
         public double blockHpGrowth = 1.12;
         public double blockGoldBase = 2;
         public double blockGoldGrowth = 1.07;
-        [Tooltip("HUD 진행도 기준. 이 간격마다 암반이 온다 (암반은 3단계에서 추가)")]
+        [Header("암반 (보스 행)")]
+        [Tooltip("이 간격(m)마다 가로 전체를 막는 암반이 나온다")]
         public int bossInterval = 25;
+        [Tooltip("암반 체력 = 같은 깊이 블록 체력 × 열 수 × 이 값")]
+        public double bossHpMultiplier = 3;
+        [Tooltip("암반 골드 = 같은 깊이 블록 골드 × 이 값")]
+        public double bossGoldMultiplier = 20;
+        public int bossGems = 10;
         public int layerInterval = 50;
 
         [Header("광석 - [0]은 기본 흙 (확률 무시)")]
@@ -92,8 +98,20 @@ namespace DigDeep
         public double offlineMaxSeconds = 7200;
         public double offlineEfficiency = 0.5;
 
+        [Header("환생")]
+        [Tooltip("환생석 = floor(계수 × (최고깊이/나눔 − 뺌)^지수)")]
+        public double rebirthScale = 0.5;
+        public double rebirthDepthDivisor = 5;
+        public double rebirthDepthOffset = 3;
+        public double rebirthExponent = 1.25;
+
         [Header("시작값")]
         public int startGems = 100;
+
+        public bool IsBedrockRow(int depth) => depth > 0 && bossInterval > 0 && depth % bossInterval == 0;
+
+        /// 환생 조건: 첫 암반(bossInterval m 행)을 깨고 그 아래로 내려감
+        public int RebirthUnlockDepth => bossInterval + 1;
 
         public LayerData LayerAt(int depth)
         {

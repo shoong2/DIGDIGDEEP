@@ -9,6 +9,16 @@ namespace DigDeep
 
         public static double BlockGold(BalanceConfig c, int depth) => c.blockGoldBase * Math.Pow(c.blockGoldGrowth, depth);
 
+        public static double BedrockHp(BalanceConfig c, int depth) => BlockHp(c, depth) * c.cols * c.bossHpMultiplier;
+
+        /// 이번 회차 최고 깊이로 받을 환생석. 첫 암반을 깨기 전이면 0
+        public static int RebirthStones(BalanceConfig c, int maxDepth)
+        {
+            if (maxDepth < c.RebirthUnlockDepth) return 0;
+            double x = maxDepth / c.rebirthDepthDivisor - c.rebirthDepthOffset;
+            return x <= 0 ? 0 : (int)Math.Floor(c.rebirthScale * Math.Pow(x, c.rebirthExponent));
+        }
+
         /// 최종 배율 = 기본 강화 배율 × 영구 배율
         public static double PowerMultiplier(BalanceConfig c, PlayerState s)
             => Math.Pow(c.powGrowth, s.lv.pow) * (1 + c.permPowPerLevel * s.perm.pow);

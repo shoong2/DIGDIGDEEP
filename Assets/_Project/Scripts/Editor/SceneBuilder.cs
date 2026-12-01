@@ -41,6 +41,8 @@ namespace DigDeep.EditorTools
         static readonly Color Tunnel = Hex(0x3A2C22);
         static readonly Color Gem = Hex(0x2FB3D9);
         static readonly Color GemDark = Hex(0x1D82A1);
+        static readonly Color Orb = Hex(0x9C5CF0);
+        static readonly Color OrbDark = Hex(0x6C3CB4);
 
         /// 비어 있어도 되는 참조 (인벤토리 칸에는 "빈 칸" 글씨가 없다)
         static readonly HashSet<string> OptionalFields = new HashSet<string> { "emptyText" };
@@ -122,6 +124,9 @@ namespace DigDeep.EditorTools
 
             var field = Rect(safe, "Field", new Vector2(0f, PanelRatio), Vector2.one, Vector2.zero, new Vector2(0f, -HudHeight));
             BannerView banner = BuildBanner(field);
+            var relay = banner.gameObject.AddComponent<BannerRelay>();
+            Set(relay, "game", game);
+            Set(relay, "banner", banner);
             BuildHud(safe, game);
             BuildPanel(safe, game, banner);
             BuildOfflinePopup(canvasRt, game);
@@ -129,6 +134,7 @@ namespace DigDeep.EditorTools
             Set(strata, "game", game);
             Set(strata, "worldCamera", cam);
             Set(strata, "field", field);
+            Set(strata, "font", _font);
 
             // 빠진 참조가 있으면 저장하지 않는다 - 플레이해서야 알게 되는 것을 막는다
             var missing = new List<string>();
@@ -407,9 +413,36 @@ namespace DigDeep.EditorTools
 
         static void BuildRebirthPage(RectTransform page, GameController game)
         {
-            Placeholder(page, "환생과 영구 강화는 3·4단계에서 추가됩니다.");
-            var button = Button(page, "Reset", "처음부터 다시 하기", 42, Hex(0xB9AD96), Color.white, out TMP_Text label);
-            Anchor((RectTransform)button.transform, Vector2.zero, new Vector2(1f, 0f), new Vector2(0, 0), new Vector2(0, 132));
+            const float CardH = 340;
+            var view = page.gameObject.AddComponent<RebirthTabView>();
+            Set(view, "game", game);
+
+            var card = Panel(page, "RebirthCard", Color.white, _rounded);
+            Anchor(card, new Vector2(0f, 1f), Vector2.one, new Vector2(0, -CardH), Vector2.zero);
+            card.gameObject.AddComponent<Outline>().effectColor = CardLine;
+
+            var max = Text(card, "MaxDepth", "", 40, Ink, TextAlignmentOptions.Left);
+            Anchor(max, new Vector2(0f, 1f), Vector2.one, new Vector2(30, -78), new Vector2(-30, -18));
+            var gain = Text(card, "Gain", "", 40, Ink, TextAlignmentOptions.Left);
+            Anchor(gain, new Vector2(0f, 1f), Vector2.one, new Vector2(30, -140), new Vector2(-30, -80));
+            var rebirth = Button(card, "Rebirth", "", 44, Orb, Color.white, out TMP_Text rebirthText);
+            Anchor((RectTransform)rebirth.transform, new Vector2(0f, 1f), Vector2.one, new Vector2(24, -262), new Vector2(-24, -152));
+            StyleButton(rebirth, Orb, OrbDark);
+            var note = Text(card, "Note", "깊이·골드·기본 강화는 초기화돼요. 도구·보석·환생석은 유지돼요.", 28, Muted, TextAlignmentOptions.Center);
+            note.textWrappingMode = TextWrappingModes.Normal;
+            Anchor(note, Vector2.zero, new Vector2(1f, 0f), new Vector2(24, 10), new Vector2(-24, 72));
+
+            var perm = Text(page, "PermPlaceholder", "환생석으로 하는 영구 강화는 4단계에서 추가됩니다.", 30, Muted, TextAlignmentOptions.Center);
+            perm.textWrappingMode = TextWrappingModes.Normal;
+            Anchor(perm, new Vector2(0f, 1f), Vector2.one, new Vector2(0, -CardH - 120), new Vector2(0, -CardH - 20));
+
+            Set(view, "maxDepthText", max);
+            Set(view, "gainText", gain);
+            Set(view, "rebirthButton", rebirth);
+            Set(view, "buttonText", rebirthText);
+
+            var button = Button(page, "Reset", "처음부터 다시 하기", 38, Hex(0xB9AD96), Color.white, out TMP_Text label);
+            Anchor((RectTransform)button.transform, Vector2.zero, new Vector2(1f, 0f), new Vector2(0, 0), new Vector2(0, 100));
             var reset = button.gameObject.AddComponent<ResetButton>();
             Set(reset, "game", game);
             Set(reset, "button", button);

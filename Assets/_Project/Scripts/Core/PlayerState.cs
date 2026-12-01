@@ -48,6 +48,8 @@ namespace DigDeep
     public class RowData
     {
         public int depth;
+        /// 암반 행: 가로 전체가 블록 하나이고 체력은 blocks[0]이 갖는다
+        public bool bedrock;
         public BlockData[] blocks;
 
         public bool Alive
@@ -115,7 +117,8 @@ namespace DigDeep
 
             if (savedRows == null) savedRows = new List<RowData>();
             savedRows.RemoveAll(r => r == null || r.depth < depth || r.blocks == null
-                                     || r.blocks.Length != cfg.cols || HasBadBlock(r, cfg));
+                                     || r.blocks.Length != cfg.cols || HasBadBlock(r, cfg)
+                                     || r.bedrock != cfg.IsBedrockRow(r.depth));   // 암반 자리에 일반 행이 저장된 구버전 등
         }
 
         static bool HasBadBlock(RowData r, BalanceConfig cfg)

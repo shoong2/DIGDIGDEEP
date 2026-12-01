@@ -28,6 +28,10 @@ namespace DigDeep
         public event Action<int> OnDepthChanged;
         /// 다이너마이트가 터진 칸 (depth, col). 연출용
         public event Action<int, int> OnBlast;
+        /// 암반을 깼을 때 (깊이, 받은 보석)
+        public event Action<int, int> OnBedrockBroken;
+        /// 환생했을 때 (받은 환생석). 화면은 지층을 처음부터 다시 그린다
+        public event Action<int> OnRebirth;
 
         float _clearDelay;
         float _secondTimer;
@@ -88,7 +92,43 @@ namespace DigDeep
         }
 
         /// 드릴·다이너마이트가 이 행까지 뚫고 들어갈 수 있는지. 암반(3단계)은 막는다.
-        public bool CanPierce(int depth) => true;
+        public bool CanPierce(int depth) => !Config.IsBedrockRow(depth);
+
+        public bool CurrentRowIsBedrock => Config.IsBedrockRow(State.depth);
+
+        // ─────────────────────────── 환생 ───────────────────────────
+
+        /// 지금 환생하면 받을 환생석. 첫 암반을 깨기 전이면 0
+        public int RebirthGain => Formulas.RebirthStones(Config, State.maxDepth);
+
+        public bool CanRebirth => RebirthGain > 0;
+
+        /// <summary>
+        /// 깊이·골드·기본 강화·지층·초당 골드(cps)를 초기화하고 환생석을 받는다.
+        /// 도구(장착+인벤토리), 보석, 환생석, 영구 강화는 유지된다.
+        /// cps를 남기면 환생 직후 앱을 껐다 켤 때 이전 회차 수입 기준의 오프라인 보상이 나가므로 함께 지운다.
+        /// </summary>
+        /// <returns>받은 환생석. 조건 미달이면 0이고 아무것도 바뀌지 않는다</returns>
+        public int Rebirth()
+        {
+            int gain = RebirthGain;
+            if (gain <= 0) return 0;
+
+            State.rebirthStones += gain;
+            State.depth = 0;
+            State.maxDepth = 0;
+            State.cash = 0;
+            State.lv = new StatLevels();
+            State.cps = 0;
+            Strata.Clear();
+            Squad.ResetTargets();
+            _earnedThisSecond = 0;
+            _secondTimer = 0f;
+            _clearDelay = 0f;
+
+            OnRebirth?.Invoke(gain);
+            return gain;
+        }
 
         public void RaiseBlast(int depth, int col) => OnBlast?.Invoke(depth, col);
 
@@ -102,11 +142,24 @@ namespace DigDeep
 
             if (hit.destroyed)
             {
-                OreData ore = Config.ores[hit.oreIndex];
-                double gold = Formulas.BlockGold(Config, depth) * ore.goldMultiplier * Formulas.MoneyMultiplier(Config, State);
+                double baseGold = Formulas.BlockGold(Config, depth);
+                int gems;
+                if (hit.bedrock)
+                {
+                    baseGold *= Config.bossGoldMultiplier;
+                    gems = Config.bossGems;
+                }
+                else
+                {
+                    OreData ore = Config.ores[hit.oreIndex];
+                    baseGold *= ore.goldMultiplier;
+                    gems = ore.gems;
+                }
+                double gold = baseGold * Formulas.MoneyMultiplier(Config, State);
                 State.cash += gold;
                 _earnedThisSecond += gold;
-                State.gems += ore.gems;
+                State.gems += gems;
+                if (hit.bedrock) OnBedrockBroken?.Invoke(depth, gems);
             }
 
             OnBlockHit?.Invoke(hit);

@@ -42,6 +42,18 @@ namespace DigDeep
             _session = game.Session;
             _figures = new Figure[PlayerState.EquipSlots];
             for (int i = 0; i < _figures.Length; i++) _figures[i] = Build(i);
+            _session.OnRebirth += HandleRebirth;
+        }
+
+        void OnDestroy()
+        {
+            if (_session != null) _session.OnRebirth -= HandleRebirth;
+        }
+
+        /// 환생하면 지상에 바로 선다 (깊은 곳에서 떨어지는 게 아니라 위로 올라가므로)
+        void HandleRebirth(int gain)
+        {
+            foreach (var f in _figures) f.placed = false;
         }
 
         Figure Build(int index)

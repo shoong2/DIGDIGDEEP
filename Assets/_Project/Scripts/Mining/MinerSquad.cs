@@ -41,6 +41,7 @@ namespace DigDeep
             PlayerState state = _session.State;
             BalanceConfig cfg = _session.Config;
             RowData row = _session.Strata.GetRow(state.depth);
+            if (row.bedrock) { TickBedrock(dt, row); return; }
 
             for (int i = 0; i < Miners.Length; i++)
             {
@@ -67,6 +68,40 @@ namespace DigDeep
                     _session, state.depth, m.targetCol, Formulas.ToolDamage(cfg, state, slot, tool));
             }
         }
+
+        /// <summary>
+        /// 암반 행: 광부들이 가운데 근처에 벌려 서서 한 덩어리를 같이 친다.
+        /// 타격 모양 대신 도구별 암반 배율을 곱한다 (곡괭이가 가장 강하다).
+        /// </summary>
+        void TickBedrock(float dt, RowData row)
+        {
+            PlayerState state = _session.State;
+            BalanceConfig cfg = _session.Config;
+            if (row.blocks[0].hp <= 0) return;
+
+            for (int i = 0; i < Miners.Length; i++)
+            {
+                if (state.equipped[i].IsEmpty) continue;
+                Miner m = Miners[i];
+                m.swing = Math.Max(0f, m.swing - dt * SwingFadePerSecond);
+                m.cooldown -= dt;
+
+                float tx = cfg.cols * 0.5f + (i - 1) * BedrockSpread;
+                m.targetCol = Math.Max(0, Math.Min(cfg.cols - 1, (int)Math.Floor(tx)));
+                float gap = tx - m.x;
+                m.x += Math.Sign(gap) * Math.Min(Math.Abs(gap), cfg.minerMoveSpeed * dt);
+                if (Math.Abs(tx - m.x) >= ArriveDistance || m.cooldown > 0f) continue;
+
+                ToolSlot slot = state.equipped[i];
+                ToolData tool = _session.Tools[slot.typeIndex];
+                m.cooldown = Formulas.SwingInterval(cfg, state, tool);
+                m.swing = 1f;
+                _session.DamageBlock(state.depth, m.targetCol, Formulas.ToolDamage(cfg, state, slot, tool) * tool.bossMultiplier);
+            }
+        }
+
+        /// 암반 앞에서 광부 사이 간격(칸)
+        const float BedrockSpread = 1.6f;
 
         /// 살아 있는 칸 중 내 위치와 가장 가까운 칸. 다른 광부가 노리는 칸은 멀게 쳐서 흩어지게 한다.
         public int PickTarget(RowData row, int minerIndex)
@@ -114,8 +149,7 @@ namespace DigDeep
 
             for (int r = depth; r < depth + MaxFallRows; r++)
             {
-                BlockData[] blocks = _session.Strata.GetRow(r).blocks;
-                if (blocks[left].hp > 0 || blocks[right].hp > 0) return r;
+                if (_session.Strata.IsSolid(r, left) || _session.Strata.IsSolid(r, right)) return r;
             }
             return depth + MaxFallRows;
         }
