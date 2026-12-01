@@ -47,7 +47,7 @@ namespace DigDeep
         {
             Ore("흙",   0f,     1f,  1f,   0, new Color32(0, 0, 0, 0)),
             Ore("석탄", 0.14f,  3f,  1.5f, 0, new Color32(0x2B, 0x2B, 0x2B, 255)),
-            Ore("철",   0.06f,  8f,  1.5f, 0, new Color32(0xD9, 0xB3, 0x8C, 255)),
+            Ore("철",   0.06f,  8f,  1.5f, 0, new Color32(0xDC, 0xDC, 0xEB, 255)),   // 철 광석 그림의 은색
             Ore("금",   0.02f,  25f, 1.5f, 0, new Color32(0xFF, 0xD2, 0x3A, 255)),
             Ore("보석", 0.012f, 1f,  1f,   1, new Color32(0x2F, 0xB3, 0xD9, 255)),
         };
