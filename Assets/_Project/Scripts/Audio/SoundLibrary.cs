@@ -19,7 +19,7 @@ namespace DigDeep
             [Tooltip("여러 개면 재생할 때마다 무작위로 하나를 고른다")]
             public AudioClip[] clips = new AudioClip[0];
             [Range(0f, 1f)] public float volume = 1f;
-            [Tooltip("피치를 ±이 비율만큼 무작위로 흔든다 (0.06 = ±6%)")]
+            [Tooltip("피치를 ±이 비율만큼 무작위로 흔든다 (0.06 = ±6%). 기본은 0 = 원음 그대로")]
             [Range(0f, 0.3f)] public float pitchJitter;
             [Tooltip("같은 소리를 다시 낼 수 있는 최소 간격(초, 실제 시간). 배속과 무관하다")]
             public float minInterval;
@@ -45,19 +45,19 @@ namespace DigDeep
         {
             switch (id)
             {
-                case Sfx.Hit:           return new Entry(id, 0.45f, 0.08f, 0.08f, 2);
-                case Sfx.BedrockHit:    return new Entry(id, 0.6f,  0.06f, 0.08f, 2);
-                case Sfx.Break:         return new Entry(id, 0.6f,  0.08f, 0.06f, 3);
-                case Sfx.Ore:           return new Entry(id, 0.7f,  0.04f, 0.08f, 2);
+                case Sfx.Hit:           return new Entry(id, 0.45f, 0f, 0.08f, 2);
+                case Sfx.BedrockHit:    return new Entry(id, 0.6f,  0f, 0.08f, 2);
+                case Sfx.Break:         return new Entry(id, 0.6f,  0f, 0.06f, 3);
+                case Sfx.Ore:           return new Entry(id, 0.7f,  0f, 0.08f, 2);
                 case Sfx.Gem:           return new Entry(id, 0.8f,  0f,    0.15f, 1);
-                case Sfx.Blast:         return new Entry(id, 0.8f,  0.06f, 0.15f, 2);
+                case Sfx.Blast:         return new Entry(id, 0.8f,  0f, 0.15f, 2);
                 case Sfx.BedrockAppear: return new Entry(id, 0.9f,  0f,    0.5f,  1);
                 case Sfx.BedrockBreak:  return new Entry(id, 1f,    0f,    0.5f,  1);
-                case Sfx.Upgrade:       return new Entry(id, 0.7f,  0.03f, 0.04f, 3);
+                case Sfx.Upgrade:       return new Entry(id, 0.7f,  0f, 0.04f, 3);
                 case Sfx.Gacha:         return new Entry(id, 0.8f,  0f,    0.1f,  1);
                 case Sfx.Merge:         return new Entry(id, 0.8f,  0f,    0.1f,  1);
                 case Sfx.Rebirth:       return new Entry(id, 1f,    0f,    1f,    1);
-                case Sfx.Click:         return new Entry(id, 0.5f,  0.03f, 0.03f, 2);
+                case Sfx.Click:         return new Entry(id, 0.5f,  0f, 0.03f, 2);
                 default:                return new Entry(id, 1f,    0f,    0.05f, 2);
             }
         }
