@@ -146,18 +146,17 @@ namespace DigDeep
             if (_bedrock.Depth == depth) _bedrock.Hide();
         }
 
-        /// 깊이에 따른 어둡기와 체력 바(현재 행만)를 다시 칠한다.
+        /// 깊이에 따른 어둡기와 체력 바(깎인 블록만)를 다시 칠한다.
         void Refresh(int depth, BlockView[] views)
         {
             RowData row = _session.Strata.GetRow(depth);
-            bool current = depth == _session.State.depth;
             Color body = BodyColor(depth);
             for (int c = 0; c < views.Length; c++)
             {
                 if (views[c] == null) continue;
                 views[c].SetColor(body);
                 BlockData b = row.blocks[c];
-                views[c].SetBar((float)(b.hp / b.maxHp), current);
+                views[c].SetBar((float)(b.hp / b.maxHp), true);   // 깎인 블록이면 어느 줄이든 보인다
             }
         }
 
@@ -195,7 +194,7 @@ namespace DigDeep
 
             BlockData b = _session.Strata.GetRow(hit.depth).blocks[hit.col];
             v.PlayHit();
-            v.SetBar((float)(b.hp / b.maxHp), hit.depth == _session.State.depth);
+            v.SetBar((float)(b.hp / b.maxHp), true);
         }
 
         // ─────────────────────────── 카메라 ───────────────────────────
