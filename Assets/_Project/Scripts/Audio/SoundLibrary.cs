@@ -45,7 +45,7 @@ namespace DigDeep
         {
             switch (id)
             {
-                case Sfx.Hit:           return new Entry(id, 0.45f, 0.08f, 0.05f, 3);
+                case Sfx.Hit:           return new Entry(id, 0.45f, 0.08f, 0.08f, 2);
                 case Sfx.BedrockHit:    return new Entry(id, 0.6f,  0.06f, 0.08f, 2);
                 case Sfx.Break:         return new Entry(id, 0.6f,  0.08f, 0.06f, 3);
                 case Sfx.Ore:           return new Entry(id, 0.7f,  0.04f, 0.08f, 2);

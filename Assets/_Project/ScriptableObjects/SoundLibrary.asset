@@ -14,79 +14,97 @@ MonoBehaviour:
   m_EditorClassIdentifier: DigDeep.Runtime::DigDeep.SoundLibrary
   sfx:
   - id: 0
-    clips: []
+    clips:
+    - {fileID: 8300000, guid: 376277c91d14e0d49ba3c9ddfd9d8f94, type: 3}
+    - {fileID: 8300000, guid: 2524e2fb8bf29a34dbe94351b2580139, type: 3}
+    - {fileID: 8300000, guid: f922960dc6fe1de47a418bafe747dbf3, type: 3}
     volume: 0.45
     pitchJitter: 0.08
-    minInterval: 0.05
-    maxVoices: 3
+    minInterval: 0.08
+    maxVoices: 2
   - id: 1
-    clips: []
+    clips:
+    - {fileID: 8300000, guid: dbb9a91888936ee478877d79f8b425c3, type: 3}
+    - {fileID: 8300000, guid: 8db2e5ab60e64f0448c1395c1ea8e7ef, type: 3}
     volume: 0.6
     pitchJitter: 0.06
     minInterval: 0.08
     maxVoices: 2
   - id: 2
-    clips: []
+    clips:
+    - {fileID: 8300000, guid: cf8969ca42754db43bde14f82d0d15c9, type: 3}
+    - {fileID: 8300000, guid: d4dd9b91f4c03104a96633757e18e5ec, type: 3}
     volume: 0.6
     pitchJitter: 0.08
     minInterval: 0.06
     maxVoices: 3
   - id: 3
-    clips: []
+    clips:
+    - {fileID: 8300000, guid: 5467f550e825fda41a781b46edb5ac81, type: 3}
+    - {fileID: 8300000, guid: 1e49c69176db7c744a10238a5a065660, type: 3}
     volume: 0.7
     pitchJitter: 0.04
     minInterval: 0.08
     maxVoices: 2
   - id: 4
-    clips: []
+    clips:
+    - {fileID: 8300000, guid: 48e8e3af00eaf674ea858f78921a1b99, type: 3}
     volume: 0.8
     pitchJitter: 0
     minInterval: 0.15
     maxVoices: 1
   - id: 5
-    clips: []
+    clips:
+    - {fileID: 8300000, guid: 10b2b171dbc31f84bad0266ef325d2da, type: 3}
     volume: 0.8
     pitchJitter: 0.06
     minInterval: 0.15
     maxVoices: 2
   - id: 6
-    clips: []
+    clips:
+    - {fileID: 8300000, guid: 3c54ea3f455ad364490c0eaff359171b, type: 3}
     volume: 0.9
     pitchJitter: 0
     minInterval: 0.5
     maxVoices: 1
   - id: 7
-    clips: []
+    clips:
+    - {fileID: 8300000, guid: 2e8b928d7ea7c6b4cafc0b4d783b926a, type: 3}
     volume: 1
     pitchJitter: 0
     minInterval: 0.5
     maxVoices: 1
   - id: 8
-    clips: []
+    clips:
+    - {fileID: 8300000, guid: a48611279d2cf76488f220a30b358309, type: 3}
     volume: 0.7
     pitchJitter: 0.03
     minInterval: 0.04
     maxVoices: 3
   - id: 9
-    clips: []
+    clips:
+    - {fileID: 8300000, guid: c356f482c0865df4e8de875e180fce83, type: 3}
     volume: 0.8
     pitchJitter: 0
     minInterval: 0.1
     maxVoices: 1
   - id: 10
-    clips: []
+    clips:
+    - {fileID: 8300000, guid: ee47ece9a4b7a2d40883e1c58425826c, type: 3}
     volume: 0.8
     pitchJitter: 0
     minInterval: 0.1
     maxVoices: 1
   - id: 11
-    clips: []
+    clips:
+    - {fileID: 8300000, guid: 6c6df256c62016549b4e8f7a9694c475, type: 3}
     volume: 1
     pitchJitter: 0
     minInterval: 1
     maxVoices: 1
   - id: 12
-    clips: []
+    clips:
+    - {fileID: 8300000, guid: feb5fe159e2800f4c8b6d6f57f4469a9, type: 3}
     volume: 0.5
     pitchJitter: 0.03
     minInterval: 0.03

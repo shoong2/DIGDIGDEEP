@@ -21,3 +21,19 @@ sfx_click            UI 버튼 클릭
 bgm_main             BGM (반복 재생)
 
 음량·피치 흔들림·최소 간격·동시 재생 수는 SoundLibrary 인스펙터에서 소리마다 조정합니다.
+
+── 현재 들어 있는 파일 (모두 Kenney, kenney.nl · CC0 1.0, 출처 표기 의무 없음) ──
+sfx_hit, _2, _3        Impact Sounds    impactMining_000~002
+sfx_break, _2          Impact Sounds    impactSoft_medium_000~001
+sfx_bedrock_hit, _2    Impact Sounds    impactMetal_light_001~002
+sfx_ore, _2            Casino Audio     chips-collide-1~2
+sfx_gem                Digital Audio    threeTone1
+sfx_blast              Sci-fi Sounds    explosionCrunch_000
+sfx_bedrock_appear     Sci-fi Sounds    lowFrequency_explosion_001
+sfx_bedrock_break      Sci-fi Sounds    explosionCrunch_002
+sfx_upgrade            Interface Sounds confirmation_001
+sfx_gacha              Digital Audio    phaserUp3
+sfx_merge              Digital Audio    powerUp7
+sfx_rebirth            Music Jingles    jingles_NES00
+sfx_click              Interface Sounds click_001
+bgm_main               (없음)
