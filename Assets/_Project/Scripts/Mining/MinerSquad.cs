@@ -95,6 +95,31 @@ namespace DigDeep
 
         const float SharedSpread = 0.3f;
 
+        /// 발 너비의 절반(칸). 칸 경계에 걸쳐 있으면 양쪽 중 높은 바닥을 딛는다
+        const float FootHalf = 0.2f;
+        /// 바닥을 찾을 최대 깊이 (드릴이 3줄까지 뚫는다)
+        public const int MaxFallRows = 3;
+
+        /// <summary>
+        /// 광부 발밑의 바닥 = 발이 걸친 열에서 현재 행부터 아래로 처음 남아 있는 블록의 행.
+        /// 그 블록의 윗면(y = -행)에 선다. 판정에는 쓰지 않는 표시용 값이다.
+        /// </summary>
+        public int GroundRow(int minerIndex)
+        {
+            int depth = _session.State.depth;
+            int cols = _session.Config.cols;
+            float x = Miners[minerIndex].x;
+            int left = Math.Max(0, Math.Min(cols - 1, (int)Math.Floor(x - FootHalf)));
+            int right = Math.Max(0, Math.Min(cols - 1, (int)Math.Floor(x + FootHalf)));
+
+            for (int r = depth; r < depth + MaxFallRows; r++)
+            {
+                BlockData[] blocks = _session.Strata.GetRow(r).blocks;
+                if (blocks[left].hp > 0 || blocks[right].hp > 0) return r;
+            }
+            return depth + MaxFallRows;
+        }
+
         bool IsTaken(int col, int except)
         {
             for (int j = 0; j < Miners.Length; j++)

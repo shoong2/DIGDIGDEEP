@@ -30,6 +30,8 @@ namespace DigDeep
             public SpriteRenderer toolHead;
             public TextMeshPro label;
             public int shownKey = -1;   // 등급·종류가 바뀔 때만 다시 칠한다
+            public float y, vy;         // 화면상 발 높이와 낙하 속도
+            public bool placed;
         }
 
         Figure[] _figures;
@@ -110,6 +112,26 @@ namespace DigDeep
             sr.transform.localScale = new Vector3(w * Px, h * Px, 1f);
         }
 
+        const float Gravity = 60f;      // 칸/초². 2칸을 약 0.26초에 떨어진다
+        const float ClimbSpeed = 14f;   // 칸/초. 구멍에서 옆 블록 위로 올라설 때
+
+        /// 바닥보다 위에 있으면 중력으로 떨어지고, 아래에 있으면(옆 블록으로 옮겨 감) 빠르게 올라선다.
+        static float Settle(float y, ref float vy, float ground, float dt)
+        {
+            if (y > ground)
+            {
+                vy -= Gravity * dt;
+                y += vy * dt;
+                if (y <= ground) { y = ground; vy = 0f; }
+            }
+            else
+            {
+                vy = 0f;
+                y = Mathf.MoveTowards(y, ground, ClimbSpeed * dt);
+            }
+            return y;
+        }
+
         void LateUpdate()
         {
             if (_session == null) return;
@@ -122,10 +144,13 @@ namespace DigDeep
                 ToolSlot slot = state.equipped[i];
                 bool active = !slot.IsEmpty;
                 if (f.root.gameObject.activeSelf != active) f.root.gameObject.SetActive(active);
-                if (!active) continue;
+                if (!active) { f.placed = false; continue; }   // 다시 장착되면 바닥에서 시작
 
                 Miner m = _session.Squad.Miners[i];
-                f.root.localPosition = new Vector3(m.x - half, -state.depth, 0f);
+                float ground = -_session.Squad.GroundRow(i);
+                if (!f.placed) { f.y = ground; f.vy = 0f; f.placed = true; }
+                f.y = Settle(f.y, ref f.vy, ground, Time.deltaTime);
+                f.root.localPosition = new Vector3(m.x - half, f.y, 0f);
                 // 쉬는 자세(뒤로 젖힘)에서 앞으로 내려찍는다
                 f.tool.localRotation = Quaternion.Euler(0f, 0f, (1.2f - 1.6f * m.swing) * Mathf.Rad2Deg);
 

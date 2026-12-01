@@ -11,6 +11,8 @@ namespace DigDeep
     {
         const float AutoUpgradeInterval = 0.25f;
         const double CpsKeep = 0.8;
+        /// 한 번에 내려갈 수 있는 최대 줄 수 (드릴은 3줄까지 뚫으므로 넉넉히)
+        const int MaxDropPerTick = 8;
 
         public readonly BalanceConfig Config;
         public readonly PlayerState State;
@@ -44,9 +46,14 @@ namespace DigDeep
 
         public void Tick(float dt)
         {
-            // 줄이 다 깨지면 잠깐 뒤 한 칸 내려간다
+            // 줄이 다 깨지면 잠깐 뒤 내려간다. 드릴·다이너마이트가 아래 줄까지 이미 비웠다면
+            // 한 줄씩 멈추지 않고 남은 블록이 있는 줄까지 한 번에 내려간다.
             if (_clearDelay > 0f) _clearDelay -= dt;
-            else if (!Strata.GetRow(State.depth).Alive) Descend();
+            else
+            {
+                int guard = MaxDropPerTick;
+                while (guard-- > 0 && !Strata.GetRow(State.depth).Alive) Descend();
+            }
 
             Squad.Tick(dt);
 

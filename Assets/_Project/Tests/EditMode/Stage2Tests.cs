@@ -113,6 +113,33 @@ namespace DigDeep.Tests
         }
 
         [Test]
+        public void Already_cleared_rows_are_skipped_in_one_tick()
+        {
+            var session = NewSession();
+            for (int d = 0; d < 3; d++)
+                for (int c = 0; c < _cfg.cols; c++) session.DamageBlock(d, c, Big);
+
+            session.Tick(0.001f);
+            Assert.AreEqual(3, session.State.depth, "빈 줄 세 개를 한 번에 내려간다");
+        }
+
+        [Test]
+        public void Miner_stands_on_first_remaining_block_below()
+        {
+            var session = NewSession();
+            Miner m = session.Squad.Miners[0];
+            m.x = 3.5f;
+            Assert.AreEqual(0, session.Squad.GroundRow(0));
+
+            session.DamageBlock(0, 3, Big);   // 발밑과
+            session.DamageBlock(1, 3, Big);   // 그 아래까지 뚫림 (다이너마이트·드릴)
+            Assert.AreEqual(2, session.Squad.GroundRow(0), "구멍 바닥까지 떨어진다");
+
+            m.x = 3.05f;                      // 왼쪽 칸 경계에 걸침 → 높은 쪽 바닥
+            Assert.AreEqual(0, session.Squad.GroundRow(0));
+        }
+
+        [Test]
         public void Wide_tool_clears_a_row_faster_than_pickaxe_at_same_grade()
         {
             float TimeToDepth(int type)
