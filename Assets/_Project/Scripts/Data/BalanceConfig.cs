@@ -1,0 +1,105 @@
+using System;
+using UnityEngine;
+
+namespace DigDeep
+{
+    [Serializable]
+    public class OreData
+    {
+        public string name;
+        [Range(0f, 1f)] public float chance;
+        public float goldMultiplier = 1f;
+        public float hpMultiplier = 1f;
+        public int gems;
+        [Tooltip("알파가 0이면 광석 점을 그리지 않는다 (흙)")]
+        public Color color;
+    }
+
+    [Serializable]
+    public class LayerData
+    {
+        public string name;
+        public Color body;
+    }
+
+    /// <summary>게임 수치는 이 에셋 한 곳에서만 바꾼다.</summary>
+    [CreateAssetMenu(menuName = "DIGDIGDEEP/Balance Config")]
+    public class BalanceConfig : ScriptableObject
+    {
+        [Header("지층")]
+        public int cols = 7;
+        public double blockHpBase = 6;
+        public double blockHpGrowth = 1.12;
+        public double blockGoldBase = 2;
+        public double blockGoldGrowth = 1.07;
+        [Tooltip("HUD 진행도 기준. 이 간격마다 암반이 온다 (암반은 3단계에서 추가)")]
+        public int bossInterval = 25;
+        public int layerInterval = 50;
+
+        [Header("광석 - [0]은 기본 흙 (확률 무시)")]
+        public OreData[] ores =
+        {
+            Ore("흙",   0f,     1f,  1f,   0, new Color32(0, 0, 0, 0)),
+            Ore("석탄", 0.14f,  3f,  1.5f, 0, new Color32(0x2B, 0x2B, 0x2B, 255)),
+            Ore("철",   0.06f,  8f,  1.5f, 0, new Color32(0xD9, 0xB3, 0x8C, 255)),
+            Ore("금",   0.02f,  25f, 1.5f, 0, new Color32(0xFF, 0xD2, 0x3A, 255)),
+            Ore("보석", 0.012f, 1f,  1f,   1, new Color32(0x2F, 0xB3, 0xD9, 255)),
+        };
+
+        [Header("지층 테마 (순환)")]
+        public LayerData[] layers =
+        {
+            Layer("흙층",     0xA7754A),
+            Layer("자갈층",   0x9B8F84),
+            Layer("석회암층", 0xD8C9A3),
+            Layer("현무암층", 0x5C5560),
+            Layer("화산층",   0x8A3D2E),
+            Layer("수정층",   0x6C7FC4),
+        };
+
+        [Header("광부")]
+        [Tooltip("초당 이동 칸 수. 프로토타입 값(너비 360, 7칸 기준 초당 260)")]
+        public float minerMoveSpeed = 260f / (360f / 7f);
+        [Tooltip("다른 광부가 이미 노리는 칸에 더하는 거리(칸)")]
+        public float takenTargetPenalty = 2.5f;
+        [Tooltip("한 줄을 다 깬 뒤 내려가기까지의 대기(초)")]
+        public float rowClearDelay = 0.05f;
+        public double toolBaseDamage = 4;
+        public double toolGradeGrowth = 2.4;
+
+        [Header("기본 강화 (골드)")]
+        public double powGrowth = 1.14;
+        public double powCostBase = 8, powCostGrowth = 1.17;
+        public double spdPerLevel = 0.05;
+        public int spdMaxLevel = 50;
+        public double spdCostBase = 12, spdCostGrowth = 1.21;
+        [Tooltip("반드시 선형. 지수로 하면 수익 강화가 스스로 돈을 불려 경제가 폭주한다")]
+        public double monPerLevel = 0.08;
+        public double monCostBase = 15, monCostGrowth = 1.2;
+
+        [Header("영구 강화 배율 (4단계에서 사용)")]
+        public double permPowPerLevel = 0.3;
+        public double permSpdPerLevel = 0.1;
+        public double permMonPerLevel = 0.3;
+
+        [Header("오프라인 보상")]
+        public double offlineMinSeconds = 30;
+        public double offlineMaxSeconds = 7200;
+        public double offlineEfficiency = 0.5;
+
+        [Header("시작값")]
+        public int startGems = 100;
+
+        public LayerData LayerAt(int depth)
+        {
+            int i = Mathf.Max(0, depth) / Mathf.Max(1, layerInterval);
+            return layers[i % layers.Length];
+        }
+
+        static OreData Ore(string n, float chance, float gold, float hp, int gems, Color color)
+            => new OreData { name = n, chance = chance, goldMultiplier = gold, hpMultiplier = hp, gems = gems, color = color };
+
+        static LayerData Layer(string n, int rgb)
+            => new LayerData { name = n, body = new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255) };
+    }
+}

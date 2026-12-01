@@ -1,0 +1,7 @@
+NanumSquare (NanumSquareB.otf)
+Copyright (c) NAVER Corporation.
+
+This font is licensed under the SIL Open Font License, Version 1.1.
+The license is available at: https://openfontlicense.org/open-font-license-official-text/
+
+It is bundled with this game unmodified. The font file itself is not sold.

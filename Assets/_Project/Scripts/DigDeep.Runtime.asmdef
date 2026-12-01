@@ -1,0 +1,9 @@
+{
+    "name": "DigDeep.Runtime",
+    "rootNamespace": "DigDeep",
+    "references": [
+        "Unity.TextMeshPro",
+        "UnityEngine.UI"
+    ],
+    "autoReferenced": true
+}

@@ -1,0 +1,513 @@
+using System.Collections.Generic;
+using TMPro;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.TextCore.LowLevel;
+using UnityEngine.UI;
+
+namespace DigDeep.EditorTools
+{
+    /// <summary>
+    /// Main 씬과 기본 에셋을 코드로 만든다. 씬 YAML을 손으로 고치지 않고 언제든 같은 결과로 다시 만들 수 있다.
+    /// 이미 있는 에셋(밸런스, 도구, 폰트)은 덮어쓰지 않는다 - 인스펙터에서 조정한 값이 보존된다.
+    /// 메뉴: DIGDIGDEEP > Main 씬 다시 만들기
+    /// </summary>
+    public static class SceneBuilder
+    {
+        const string Root = "Assets/_Project";
+        const string ScenePath = Root + "/Scenes/Main.unity";
+        const string ConfigPath = Root + "/ScriptableObjects/BalanceConfig.asset";
+        const string PickaxePath = Root + "/ScriptableObjects/Tools/Tool_Pickaxe.asset";
+        const string FontSourcePath = Root + "/Fonts/NanumSquareB.otf";
+        const string FontAssetPath = Root + "/Fonts/NanumSquareB SDF.asset";
+        const string TmpSettingsPath = "Assets/TextMesh Pro/Resources/TMP Settings.asset";
+
+        // 기준 해상도 1080×1920. 프로토타입(너비 360)의 px 값 × 3
+        static readonly Vector2 Reference = new Vector2(1080, 1920);
+        const float HudHeight = 200f;
+        const float PanelRatio = 0.4f;
+
+        static readonly Color Ink = Hex(0x2B241C);
+        static readonly Color Muted = Hex(0x857A68);
+        static readonly Color PanelBg = Hex(0xFBF6EC);
+        static readonly Color HudBg = Hex(0x2E2620);
+        static readonly Color CardLine = Hex(0xE6DCC8);
+        static readonly Color Green = Hex(0x3D8B5A);
+        static readonly Color GreenDark = Hex(0x286640);
+        static readonly Color Disabled = Hex(0xCDC3B0);
+        static readonly Color Tunnel = Hex(0x3A2C22);
+
+        static TMP_FontAsset _font;
+        static Sprite _rounded, _knob;
+
+        [MenuItem("DIGDIGDEEP/Main 씬 다시 만들기")]
+        public static void BuildMenu()
+        {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            Build();
+        }
+
+        /// CLI에서도 부른다: unity command eval --code "DigDeep.EditorTools.SceneBuilder.Build();"
+        public static string Build()
+        {
+            // 새 씬을 먼저 연다. 에셋을 먼저 불러오면 씬을 바꿀 때 쓰이지 않는 에셋으로 내려가
+            // 참조가 {fileID: 0}으로 저장된다.
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            EnsureFolder(Root + "/ScriptableObjects/Tools");
+            BalanceConfig config = LoadOrCreate<BalanceConfig>(ConfigPath);
+            ToolData pickaxe = LoadOrCreate<ToolData>(PickaxePath);
+            _font = LoadOrCreateFont();
+            _rounded = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
+            _knob = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
+
+            // ── 월드 ──
+            var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
+            var cam = camGo.AddComponent<Camera>();
+            cam.orthographic = true;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = Tunnel;   // 파낸 터널
+            camGo.transform.position = new Vector3(0f, 0f, -10f);
+            camGo.AddComponent<AudioListener>();
+
+            var game = new GameObject("Game").AddComponent<GameController>();
+            Set(game, "config", config);
+            SetArray(game, "tools", new Object[] { pickaxe });
+
+            var strata = new GameObject("Strata").AddComponent<StrataView>();
+            var miners = new GameObject("Miners").AddComponent<MinerView>();
+            var hits = new GameObject("HitFeedback").AddComponent<HitFeedback>();
+            Set(miners, "game", game); Set(miners, "font", _font);
+            Set(hits, "game", game); Set(hits, "font", _font);
+
+            var es = new GameObject("EventSystem");
+            es.AddComponent<EventSystem>();
+            WireUiInput(es.AddComponent<InputSystemUIInputModule>());
+
+            // ── UI ──
+            var canvasGo = new GameObject("Canvas", typeof(RectTransform));
+            var canvas = canvasGo.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            var scaler = canvasGo.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = Reference;
+            scaler.matchWidthOrHeight = 0f;   // 너비 기준 - 긴 화면은 지층이 더 보인다
+            canvasGo.AddComponent<GraphicRaycaster>();
+            var canvasRt = (RectTransform)canvasGo.transform;
+
+            var topFill = Panel(canvasRt, "TopFill", HudBg);
+            var bottomFill = Panel(canvasRt, "BottomFill", PanelBg);
+            var safe = Rect(canvasRt, "SafeArea", Vector2.zero, Vector2.one);
+            var safeArea = safe.gameObject.AddComponent<SafeArea>();
+            Set(safeArea, "topFill", topFill);
+            Set(safeArea, "bottomFill", bottomFill);
+
+            var field = Rect(safe, "Field", new Vector2(0f, PanelRatio), Vector2.one, Vector2.zero, new Vector2(0f, -HudHeight));
+            BuildHud(safe, game);
+            BuildPanel(safe, game);
+            BuildOfflinePopup(canvasRt, game);
+
+            Set(strata, "game", game);
+            Set(strata, "worldCamera", cam);
+            Set(strata, "field", field);
+
+            // 빠진 참조가 있으면 저장하지 않는다 - 플레이해서야 알게 되는 것을 막는다
+            var missing = new List<string>();
+            foreach (var mb in Object.FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (!(mb.GetType().Namespace ?? "").StartsWith("DigDeep")) continue;
+                var it = new SerializedObject(mb).GetIterator();
+                while (it.NextVisible(true))
+                    if (it.propertyType == SerializedPropertyType.ObjectReference && it.objectReferenceValue == null && it.name != "m_Script")
+                        missing.Add($"{mb.name}.{mb.GetType().Name}.{it.propertyPath}");
+            }
+            if (missing.Count > 0) throw new System.InvalidOperationException("빈 참조: " + string.Join(", ", missing));
+
+            EditorSceneManager.SaveScene(scene, ScenePath);
+            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+            AssetDatabase.SaveAssets();
+            return "built " + ScenePath;
+        }
+
+        // ─────────────────────────── HUD ───────────────────────────
+
+        static void BuildHud(RectTransform safe, GameController game)
+        {
+            var hud = Panel(safe, "HUD", HudBg);
+            Anchor(hud, new Vector2(0f, 1f), Vector2.one, new Vector2(0f, -HudHeight), Vector2.zero);
+            var view = hud.gameObject.AddComponent<HudView>();
+            Set(view, "game", game);
+
+            // 1줄: 깊이 | 진행 바 | 지층 이름
+            var depth = Text(hud, "Depth", "0m", 60, Color.white, TextAlignmentOptions.Left);
+            Anchor(depth, new Vector2(0f, 0.5f), new Vector2(0f, 1f), new Vector2(30, 0), new Vector2(250, -12));
+            var bar = Panel(hud, "Progress", new Color(0f, 0f, 0f, 0.4f), _rounded);
+            Anchor(bar, new Vector2(0f, 0.5f), new Vector2(1f, 1f), new Vector2(260, 32), new Vector2(-280, -32));
+            var fill = Panel(bar, "Fill", Hex(0xFFB43A), _rounded);
+            Anchor(fill, Vector2.zero, new Vector2(0f, 1f), Vector2.zero, Vector2.zero);
+            var layer = Text(hud, "Layer", "흙층", 48, Color.white, TextAlignmentOptions.Right);
+            Anchor(layer, new Vector2(1f, 0.5f), Vector2.one, new Vector2(-260, 0), new Vector2(-30, -12));
+
+            // 2줄: 골드 / 보석 / 환생석 / 배속 버튼
+            var cash = Chip(hud, "Gold", 0, Hex(0xD9A21A), "G", false);
+            var gem = Chip(hud, "Gem", 1, Hex(0x2FB3D9), "", true);
+            var stone = Chip(hud, "Stone", 2, Hex(0x9C5CF0), "R", false);
+            var speed = Button(hud, "Speed", "속도 ×1", 42, new Color(1f, 1f, 1f, 0.14f), Color.white, out TMP_Text speedText);
+            Anchor((RectTransform)speed.transform, new Vector2(1f, 0f), new Vector2(1f, 0.5f), new Vector2(-250, 14), new Vector2(-30, -6));
+
+            Set(view, "depthText", depth);
+            Set(view, "progressFill", fill);
+            Set(view, "layerText", layer);
+            Set(view, "cashText", cash);
+            Set(view, "gemText", gem);
+            Set(view, "stoneText", stone);
+            Set(view, "speedButton", speed);
+            Set(view, "speedText", speedText);
+        }
+
+        static TMP_Text Chip(RectTransform hud, string name, int index, Color iconColor, string letter, bool diamond)
+        {
+            const float Width = 230, Gap = 16;
+            var chip = Panel(hud, name, new Color(1f, 1f, 1f, 0.1f), _rounded);
+            float x = 30 + index * (Width + Gap);
+            Anchor(chip, new Vector2(0f, 0f), new Vector2(0f, 0.5f), new Vector2(x, 14), new Vector2(x + Width, -6));
+
+            var icon = Panel(chip, "Icon", iconColor, diamond ? null : _knob);
+            Anchor(icon, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(14, -25), new Vector2(64, 25));
+            if (diamond) { icon.localRotation = Quaternion.Euler(0, 0, 45); icon.localScale = Vector3.one * 0.78f; }
+            if (letter.Length > 0)
+            {
+                var l = Text(icon, "Letter", letter, 32, Color.white, TextAlignmentOptions.Center);
+                Stretch(l);
+            }
+
+            var value = Text(chip, "Value", "0", 45, Color.white, TextAlignmentOptions.Left);
+            Anchor(value, Vector2.zero, Vector2.one, new Vector2(78, 0), new Vector2(-10, 0));
+            return value;
+        }
+
+        // ─────────────────────────── 하단 패널 ───────────────────────────
+
+        static void BuildPanel(RectTransform safe, GameController game)
+        {
+            var panel = Panel(safe, "Panel", PanelBg);
+            Anchor(panel, Vector2.zero, new Vector2(1f, PanelRatio), Vector2.zero, Vector2.zero);
+            var border = Panel(panel, "TopBorder", HudBg);
+            Anchor(border, new Vector2(0f, 1f), Vector2.one, new Vector2(0, -9), Vector2.zero);
+
+            const float TabHeight = 126;
+            string[] tabNames = { "강화", "도구", "환생" };
+            var tabButtons = new Button[3];
+            for (int i = 0; i < 3; i++)
+            {
+                tabButtons[i] = Button(panel, "Tab_" + tabNames[i], tabNames[i], 48, Hex(0xEBE2D0), Ink, out _);
+                Anchor((RectTransform)tabButtons[i].transform, new Vector2(i / 3f, 1f), new Vector2((i + 1) / 3f, 1f),
+                       new Vector2(0, -9 - TabHeight), new Vector2(0, -9));
+                tabButtons[i].transition = Selectable.Transition.None;
+            }
+
+            var pages = new GameObject[3];
+            for (int i = 0; i < 3; i++)
+            {
+                var page = Rect(panel, "Page_" + tabNames[i], Vector2.zero, Vector2.one, new Vector2(30, 24), new Vector2(-30, -9 - TabHeight - 24));
+                pages[i] = page.gameObject;
+            }
+
+            BuildUpgradePage((RectTransform)pages[0].transform, game);
+            Placeholder((RectTransform)pages[1].transform, "도구 뽑기·장착·합성은 2단계에서 추가됩니다.");
+            BuildRebirthPage((RectTransform)pages[2].transform, game);
+
+            var tabs = panel.gameObject.AddComponent<TabBar>();
+            SetArray(tabs, "buttons", tabButtons);
+            SetArray(tabs, "pages", pages);
+        }
+
+        static void BuildUpgradePage(RectTransform page, GameController game)
+        {
+            var view = page.gameObject.AddComponent<UpgradeTabView>();
+            Set(view, "game", game);
+
+            string[] names = { "파워", "속도", "수익" };
+            const float CardHeight = 360, Gap = 24;
+            var so = new SerializedObject(view);
+            var cards = so.FindProperty("cards");
+            cards.arraySize = 3;
+
+            for (int i = 0; i < 3; i++)
+            {
+                var card = Panel(page, "Card_" + names[i], Color.white, _rounded);
+                Anchor(card, new Vector2(i / 3f, 1f), new Vector2((i + 1) / 3f, 1f),
+                       new Vector2(i == 0 ? 0 : Gap / 2, -CardHeight), new Vector2(i == 2 ? 0 : -Gap / 2, 0));
+                card.gameObject.AddComponent<Outline>().effectColor = CardLine;
+
+                var title = Text(card, "Title", names[i], 48, Ink, TextAlignmentOptions.Center);
+                Anchor(title, new Vector2(0f, 1f), Vector2.one, new Vector2(8, -76), new Vector2(-8, -16));
+                var level = Text(card, "Level", "", 34, Muted, TextAlignmentOptions.Center);
+                Anchor(level, new Vector2(0f, 1f), Vector2.one, new Vector2(8, -126), new Vector2(-8, -78));
+                var value = Text(card, "Value", "", 38, Muted, TextAlignmentOptions.Center);
+                Anchor(value, new Vector2(0f, 1f), Vector2.one, new Vector2(8, -176), new Vector2(-8, -128));
+                var button = Button(card, "Buy", "", 44, Green, Color.white, out TMP_Text buttonText);
+                Anchor((RectTransform)button.transform, Vector2.zero, new Vector2(1f, 0f), new Vector2(18, 20), new Vector2(-18, 152));
+                var colors = button.colors;
+                colors.normalColor = Green;
+                colors.highlightedColor = Green;
+                colors.selectedColor = Green;
+                colors.pressedColor = GreenDark;
+                colors.disabledColor = Disabled;
+                colors.colorMultiplier = 1f;
+                button.colors = colors;
+                button.image.color = Color.white;
+
+                var e = cards.GetArrayElementAtIndex(i);
+                e.FindPropertyRelative("kind").enumValueIndex = i;
+                e.FindPropertyRelative("levelText").objectReferenceValue = level;
+                e.FindPropertyRelative("valueText").objectReferenceValue = value;
+                e.FindPropertyRelative("button").objectReferenceValue = button;
+                e.FindPropertyRelative("buttonText").objectReferenceValue = buttonText;
+            }
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            var toggle = Toggle(page, "AutoUpgrade", "자동 강화 (테스트용)");
+            Anchor((RectTransform)toggle.transform, new Vector2(0f, 1f), Vector2.one, new Vector2(0, -CardHeight - 110), new Vector2(0, -CardHeight - 30));
+            Set(view, "autoToggle", toggle);
+
+            var note = Text(page, "Note", "광석을 판 골드로 기본 능력을 올려요. 속도에는 상한이 있어서, 그 뒤로는 파워와 도구 등급으로 성장해야 해요.",
+                            34, Muted, TextAlignmentOptions.TopLeft);
+            note.textWrappingMode = TextWrappingModes.Normal;
+            Anchor(note, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -CardHeight - 120));
+        }
+
+        static void BuildRebirthPage(RectTransform page, GameController game)
+        {
+            Placeholder(page, "환생과 영구 강화는 3·4단계에서 추가됩니다.");
+            var button = Button(page, "Reset", "처음부터 다시 하기", 42, Hex(0xB9AD96), Color.white, out TMP_Text label);
+            Anchor((RectTransform)button.transform, Vector2.zero, new Vector2(1f, 0f), new Vector2(0, 0), new Vector2(0, 132));
+            var reset = button.gameObject.AddComponent<ResetButton>();
+            Set(reset, "game", game);
+            Set(reset, "button", button);
+            Set(reset, "label", label);
+        }
+
+        static void Placeholder(RectTransform page, string message)
+        {
+            var t = Text(page, "Placeholder", message, 40, Muted, TextAlignmentOptions.Center);
+            t.textWrappingMode = TextWrappingModes.Normal;
+            Anchor(t, new Vector2(0f, 0.4f), Vector2.one, Vector2.zero, Vector2.zero);
+        }
+
+        static void BuildOfflinePopup(RectTransform canvas, GameController game)
+        {
+            var holder = Rect(canvas, "OfflinePopup", Vector2.zero, Vector2.one);
+            var view = holder.gameObject.AddComponent<OfflinePopupView>();
+
+            var dim = Panel(holder, "Modal", new Color(0f, 0f, 0f, 0.55f));
+            Stretch(dim);
+            dim.GetComponent<Image>().raycastTarget = true;   // 뒤의 버튼이 눌리지 않게 막는다
+            var box = Panel(dim, "Box", PanelBg, _rounded);
+            Anchor(box, new Vector2(0.1f, 0.5f), new Vector2(0.9f, 0.5f), new Vector2(0, -260), new Vector2(0, 260));
+            var title = Text(box, "Title", "자리 비운 동안", 60, Ink, TextAlignmentOptions.Center);
+            Anchor(title, new Vector2(0f, 1f), Vector2.one, new Vector2(30, -130), new Vector2(-30, -40));
+            var body = Text(box, "Body", "", 42, Ink, TextAlignmentOptions.Center);
+            body.textWrappingMode = TextWrappingModes.Normal;
+            Anchor(body, new Vector2(0f, 0f), Vector2.one, new Vector2(40, 190), new Vector2(-40, -140));
+            var ok = Button(box, "Ok", "받기", 48, Green, Color.white, out _);
+            Anchor((RectTransform)ok.transform, new Vector2(0.2f, 0f), new Vector2(0.8f, 0f), new Vector2(0, 40), new Vector2(0, 172));
+
+            Set(view, "game", game);
+            Set(view, "root", dim.gameObject);
+            Set(view, "bodyText", body);
+            Set(view, "okButton", ok);
+        }
+
+        /// <summary>
+        /// 프로젝트의 입력 액션 에셋(UI 맵)을 UI 입력 모듈에 연결한다.
+        /// AssignDefaultActions()는 에셋에 속하지 않은 임시 액션을 만들어, 씬에 저장되지 않거나 두 번째 실행에서 실패한다.
+        /// 그래서 .inputactions가 미리 만들어 둔 InputActionReference 하위 에셋을 이름으로 찾아 쓴다.
+        /// </summary>
+        static void WireUiInput(InputSystemUIInputModule module)
+        {
+            const string ActionsPath = "Assets/InputSystem_Actions.inputactions";
+            var refs = new Dictionary<string, UnityEngine.InputSystem.InputActionReference>();
+            foreach (Object o in AssetDatabase.LoadAllAssetsAtPath(ActionsPath))
+                if (o is UnityEngine.InputSystem.InputActionReference r && r.action != null)
+                    refs[r.action.actionMap.name + "/" + r.action.name] = r;
+
+            UnityEngine.InputSystem.InputActionReference Get(string name)
+                => refs.TryGetValue("UI/" + name, out var r) ? r : throw new System.InvalidOperationException($"{ActionsPath}에 UI/{name} 액션이 없습니다");
+
+            module.actionsAsset = AssetDatabase.LoadAssetAtPath<UnityEngine.InputSystem.InputActionAsset>(ActionsPath);
+            module.point = Get("Point");
+            module.leftClick = Get("Click");
+            module.rightClick = Get("RightClick");
+            module.middleClick = Get("MiddleClick");
+            module.scrollWheel = Get("ScrollWheel");
+            module.move = Get("Navigate");
+            module.submit = Get("Submit");
+            module.cancel = Get("Cancel");
+            module.trackedDevicePosition = Get("TrackedDevicePosition");
+            module.trackedDeviceOrientation = Get("TrackedDeviceOrientation");
+        }
+
+        // ─────────────────────────── 에셋 ───────────────────────────
+
+        static T LoadOrCreate<T>(string path) where T : ScriptableObject
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<T>(path);
+            if (asset != null) return asset;
+            asset = ScriptableObject.CreateInstance<T>();
+            AssetDatabase.CreateAsset(asset, path);
+            AssetDatabase.SaveAssets();
+            return asset;
+        }
+
+        /// 한글이 나오는 동적 SDF 폰트. 쓰는 글자가 생길 때 아틀라스에 자동으로 추가된다.
+        static TMP_FontAsset LoadOrCreateFont()
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontAssetPath);
+            if (existing != null) return existing;
+
+            var source = AssetDatabase.LoadAssetAtPath<Font>(FontSourcePath);
+            var font = TMP_FontAsset.CreateFontAsset(source, 90, 9, GlyphRenderMode.SDFAA, 1024, 1024,
+                                                     AtlasPopulationMode.Dynamic, true);
+            font.name = "NanumSquareB SDF";
+            AssetDatabase.CreateAsset(font, FontAssetPath);
+            font.atlasTextures[0].name = font.name + " Atlas";
+            AssetDatabase.AddObjectToAsset(font.atlasTextures[0], font);
+            font.material.name = font.name + " Material";
+            AssetDatabase.AddObjectToAsset(font.material, font);
+            EditorUtility.SetDirty(font);
+
+            // 새로 만드는 TMP 텍스트의 기본 폰트로도 지정
+            var settings = AssetDatabase.LoadAssetAtPath<TMP_Settings>(TmpSettingsPath);
+            if (settings != null)
+            {
+                var so = new SerializedObject(settings);
+                so.FindProperty("m_defaultFontAsset").objectReferenceValue = font;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+            AssetDatabase.SaveAssets();
+            return font;
+        }
+
+        static void EnsureFolder(string path)
+        {
+            if (AssetDatabase.IsValidFolder(path)) return;
+            string parent = System.IO.Path.GetDirectoryName(path).Replace('\\', '/');
+            EnsureFolder(parent);
+            AssetDatabase.CreateFolder(parent, System.IO.Path.GetFileName(path));
+        }
+
+        // ─────────────────────────── UI 조립 도우미 ───────────────────────────
+
+        static RectTransform Rect(Transform parent, string name, Vector2 min, Vector2 max,
+                                  Vector2 offsetMin = default, Vector2 offsetMax = default)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            go.layer = LayerMask.NameToLayer("UI");
+            var rt = (RectTransform)go.transform;
+            rt.SetParent(parent, false);
+            Anchor(rt, min, max, offsetMin, offsetMax);
+            return rt;
+        }
+
+        static void Anchor(RectTransform rt, Vector2 min, Vector2 max, Vector2 offsetMin, Vector2 offsetMax)
+        {
+            rt.anchorMin = min;
+            rt.anchorMax = max;
+            rt.offsetMin = offsetMin;
+            rt.offsetMax = offsetMax;
+        }
+
+        static void Anchor(TMP_Text t, Vector2 min, Vector2 max, Vector2 offsetMin, Vector2 offsetMax)
+            => Anchor(t.rectTransform, min, max, offsetMin, offsetMax);
+
+        static void Stretch(RectTransform rt) => Anchor(rt, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        static void Stretch(TMP_Text t) => Stretch(t.rectTransform);
+
+        static RectTransform Panel(Transform parent, string name, Color color, Sprite sprite = null)
+        {
+            var rt = Rect(parent, name, Vector2.zero, Vector2.one);
+            var img = rt.gameObject.AddComponent<Image>();
+            img.color = color;
+            if (sprite != null)
+            {
+                img.sprite = sprite;
+                img.type = sprite == _rounded ? Image.Type.Sliced : Image.Type.Simple;
+                img.pixelsPerUnitMultiplier = 0.35f;   // 1080 기준에서도 모서리가 둥글게 보이게
+            }
+            img.raycastTarget = false;
+            return rt;
+        }
+
+        static TextMeshProUGUI Text(Transform parent, string name, string text, float size, Color color, TextAlignmentOptions align)
+        {
+            var rt = Rect(parent, name, Vector2.zero, Vector2.one);
+            var t = rt.gameObject.AddComponent<TextMeshProUGUI>();
+            t.font = _font;
+            t.text = text;
+            t.fontSize = size;
+            t.color = color;
+            t.alignment = align;
+            t.textWrappingMode = TextWrappingModes.NoWrap;
+            t.overflowMode = TextOverflowModes.Ellipsis;
+            t.raycastTarget = false;
+            return t;
+        }
+
+        static Button Button(Transform parent, string name, string label, float size, Color bg, Color fg, out TMP_Text text)
+        {
+            var rt = Panel(parent, name, bg, _rounded);
+            var img = rt.GetComponent<Image>();
+            img.raycastTarget = true;
+            var b = rt.gameObject.AddComponent<Button>();
+            b.targetGraphic = img;
+            text = Text(rt, "Label", label, size, fg, TextAlignmentOptions.Center);
+            Anchor(text.rectTransform, Vector2.zero, Vector2.one, new Vector2(6, 0), new Vector2(-6, 0));
+            return b;
+        }
+
+        static Toggle Toggle(Transform parent, string name, string label)
+        {
+            var rt = Rect(parent, name, Vector2.zero, Vector2.one);
+            var box = Panel(rt, "Box", Color.white, _rounded);
+            Anchor(box, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0, -30), new Vector2(60, 30));
+            box.GetComponent<Image>().raycastTarget = true;
+            box.gameObject.AddComponent<Outline>().effectColor = Muted;
+            var check = Panel(box, "Check", Green, _rounded);
+            Anchor(check, Vector2.zero, Vector2.one, new Vector2(10, 10), new Vector2(-10, -10));
+            var t = Text(rt, "Label", label, 38, Ink, TextAlignmentOptions.Left);
+            Anchor(t.rectTransform, Vector2.zero, Vector2.one, new Vector2(80, 0), Vector2.zero);
+            t.raycastTarget = true;   // 글자를 눌러도 켜지게
+
+            var toggle = rt.gameObject.AddComponent<Toggle>();
+            toggle.targetGraphic = box.GetComponent<Image>();
+            toggle.graphic = check.GetComponent<Image>();
+            toggle.isOn = false;
+            return toggle;
+        }
+
+        static void Set(Object target, string field, Object value)
+        {
+            var so = new SerializedObject(target);
+            var p = so.FindProperty(field);
+            if (p == null) throw new System.ArgumentException($"{target.GetType().Name}.{field} 필드가 없습니다");
+            p.objectReferenceValue = value;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        static void SetArray(Object target, string field, IList<Object> values)
+        {
+            var so = new SerializedObject(target);
+            var p = so.FindProperty(field);
+            if (p == null) throw new System.ArgumentException($"{target.GetType().Name}.{field} 필드가 없습니다");
+            p.arraySize = values.Count;
+            for (int i = 0; i < values.Count; i++) p.GetArrayElementAtIndex(i).objectReferenceValue = values[i];
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        static Color Hex(int rgb) => new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
+    }
+}
