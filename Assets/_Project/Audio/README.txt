@@ -36,4 +36,4 @@ sfx_gacha              Digital Audio    phaserUp3
 sfx_merge              Digital Audio    powerUp7
 sfx_rebirth            Music Jingles    jingles_NES00
 sfx_click              Interface Sounds click_001
-bgm_main               (없음)
+bgm_main               사용자가 직접 넣은 파일 (bgm_main.mp3)
