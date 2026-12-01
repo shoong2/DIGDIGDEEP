@@ -99,6 +99,12 @@ namespace DigDeep.EditorTools
             Set(hits, "game", game); Set(hits, "font", _font);
             var rings = new GameObject("BlastRings").AddComponent<BlastRingView>();
             Set(rings, "game", game);
+            // 연출: 이벤트만 구독하므로 지워도 게임은 돈다
+            var debris = new GameObject("Debris").AddComponent<DebrisFX>();
+            Set(debris, "game", game);
+            var shake = new GameObject("CameraShake").AddComponent<CameraShake>();
+            Set(shake, "game", game);
+            Set(shake, "worldCamera", cam);
 
             var es = new GameObject("EventSystem");
             es.AddComponent<EventSystem>();
@@ -127,8 +133,14 @@ namespace DigDeep.EditorTools
             var relay = banner.gameObject.AddComponent<BannerRelay>();
             Set(relay, "game", game);
             Set(relay, "banner", banner);
-            BuildHud(safe, game);
+            RectTransform goldIcon = BuildHud(safe, game);
             BuildPanel(safe, game, banner);
+            // 코인은 HUD·패널 위, 오프라인 팝업 아래로 날아간다
+            var coinLayer = Rect(canvasRt, "Coins", Vector2.zero, Vector2.one);
+            var coins = coinLayer.gameObject.AddComponent<CoinFX>();
+            Set(coins, "game", game);
+            Set(coins, "worldCamera", cam);
+            Set(coins, "goldIcon", goldIcon);
             BuildOfflinePopup(canvasRt, game);
 
             Set(strata, "game", game);
@@ -157,7 +169,8 @@ namespace DigDeep.EditorTools
 
         // ─────────────────────────── HUD ───────────────────────────
 
-        static void BuildHud(RectTransform safe, GameController game)
+        /// <returns>골드 칩 아이콘 (코인이 날아갈 곳)</returns>
+        static RectTransform BuildHud(RectTransform safe, GameController game)
         {
             var hud = Panel(safe, "HUD", HudBg);
             Anchor(hud, new Vector2(0f, 1f), Vector2.one, new Vector2(0f, -HudHeight), Vector2.zero);
@@ -189,6 +202,7 @@ namespace DigDeep.EditorTools
             Set(view, "stoneText", stone);
             Set(view, "speedButton", speed);
             Set(view, "speedText", speedText);
+            return (RectTransform)cash.transform.parent.Find("Icon");
         }
 
         static TMP_Text Chip(RectTransform hud, string name, int index, Color iconColor, string letter, bool diamond)
