@@ -53,7 +53,7 @@ namespace DigDeep
                 if (m.targetCol < 0 || row.blocks[m.targetCol].hp <= 0) m.targetCol = PickTarget(row, i);
                 if (m.targetCol < 0) continue;
 
-                float tx = m.targetCol + 0.5f;
+                float tx = m.targetCol + 0.5f + SharedTargetOffset(i);
                 float gap = tx - m.x;
                 m.x += Math.Sign(gap) * Math.Min(Math.Abs(gap), cfg.minerMoveSpeed * dt);
 
@@ -82,6 +82,18 @@ namespace DigDeep
             }
             return best;
         }
+
+        /// 같은 칸을 노리는 광부들이 한 점에 겹쳐 서지 않게 좌우로 벌린다 (남은 블록이 하나일 때 등).
+        /// 앞 번호 광부는 가운데, 다음부터 왼쪽·오른쪽 순.
+        float SharedTargetOffset(int index)
+        {
+            int before = 0;
+            for (int j = 0; j < index; j++)
+                if (!_session.State.equipped[j].IsEmpty && Miners[j].targetCol == Miners[index].targetCol) before++;
+            return before == 0 ? 0f : (before % 2 == 1 ? -SharedSpread : SharedSpread);
+        }
+
+        const float SharedSpread = 0.3f;
 
         bool IsTaken(int col, int except)
         {

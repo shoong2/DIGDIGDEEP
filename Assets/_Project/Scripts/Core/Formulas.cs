@@ -34,9 +34,13 @@ namespace DigDeep
             }
         }
 
+        /// 강화를 빼고 도구 자체만의 1회 피해 (도구 설명용)
+        public static double ToolBaseDamage(BalanceConfig c, ToolSlot slot, ToolData tool)
+            => c.toolBaseDamage * Math.Pow(c.toolGradeGrowth, slot.grade) * tool.damageMultiplier;
+
         /// 도구 1회 피해 = 기본 × 등급 성장^등급 × 도구 배율 × 파워 배율
         public static double ToolDamage(BalanceConfig c, PlayerState s, ToolSlot slot, ToolData tool)
-            => c.toolBaseDamage * Math.Pow(c.toolGradeGrowth, slot.grade) * tool.damageMultiplier * PowerMultiplier(c, s);
+            => ToolBaseDamage(c, slot, tool) * PowerMultiplier(c, s);
 
         public static float SwingInterval(BalanceConfig c, PlayerState s, ToolData tool)
             => (float)(1.0 / (tool.rate * SpeedMultiplier(c, s)));

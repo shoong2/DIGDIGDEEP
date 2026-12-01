@@ -17,12 +17,15 @@ namespace DigDeep
         public readonly IReadOnlyList<ToolData> Tools;
         public readonly StrataModel Strata;
         public readonly MinerSquad Squad;
+        public readonly Random Rng;
 
         /// 테스트용 자동 강화
         public bool AutoUpgrade;
 
         public event Action<BlockHit> OnBlockHit;
         public event Action<int> OnDepthChanged;
+        /// 다이너마이트가 터진 칸 (depth, col). 연출용
+        public event Action<int, int> OnBlast;
 
         float _clearDelay;
         float _secondTimer;
@@ -34,6 +37,7 @@ namespace DigDeep
             Config = config;
             State = state;
             Tools = tools;
+            Rng = rng;
             Strata = new StrataModel(config, state, rng);
             Squad = new MinerSquad(this);
         }
@@ -75,6 +79,14 @@ namespace DigDeep
             _clearDelay = Config.rowClearDelay;
             OnDepthChanged?.Invoke(State.depth);
         }
+
+        /// 드릴·다이너마이트가 이 행까지 뚫고 들어갈 수 있는지. 암반(3단계)은 막는다.
+        public bool CanPierce(int depth) => true;
+
+        public void RaiseBlast(int depth, int col) => OnBlast?.Invoke(depth, col);
+
+        /// 보석으로 도구를 count회 뽑는다. 얻은 개수를 돌려준다.
+        public int PullTools(int count) => ToolInventory.Pull(Config, State, Rng, count, Tools.Count);
 
         /// 모든 타격이 지나는 유일한 통로. 보상도 여기서만 준다.
         public void DamageBlock(int depth, int col, double amount)

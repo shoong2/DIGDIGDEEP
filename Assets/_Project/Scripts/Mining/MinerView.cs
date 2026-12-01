@@ -19,6 +19,7 @@ namespace DigDeep
         static readonly Color Helmet = new Color32(0xFF, 0xC2, 0x1A, 255);
         static readonly Color Lamp = new Color32(0xFF, 0xF6, 0xB0, 255);
         static readonly Color Handle = new Color32(0x7A, 0x55, 0x32, 255);
+        static readonly Color Dynamite = new Color32(0xDD, 0x33, 0x33, 255);
 
         [SerializeField] GameController game;
         [SerializeField] TMP_FontAsset font;
@@ -28,7 +29,7 @@ namespace DigDeep
             public Transform root, tool;
             public SpriteRenderer toolHead;
             public TextMeshPro label;
-            public int shownGrade = -1;
+            public int shownKey = -1;   // 등급·종류가 바뀔 때만 다시 칠한다
         }
 
         Figure[] _figures;
@@ -89,6 +90,26 @@ namespace DigDeep
             return sr;
         }
 
+        /// 도구 머리 모양 (프로토타입 그대로): 곡괭이 가로 날, 삽 넓은 날, 드릴 삼각 날, 다이너마이트 빨간 통
+        static void ShapeToolHead(SpriteRenderer head, ToolPatternKind kind, Color gradeColor)
+        {
+            switch (kind)
+            {
+                case ToolPatternKind.Wide:  SetPart(head, RuntimeSprites.Square,   gradeColor, 19.5f, 10, 9);  break;
+                case ToolPatternKind.Deep:  SetPart(head, RuntimeSprites.Triangle, gradeColor, 22f,   10, 12); break;
+                case ToolPatternKind.Blast: SetPart(head, RuntimeSprites.Square,   Dynamite,   19f,   8,  10); break;
+                default:                    SetPart(head, RuntimeSprites.Square,   gradeColor, 16f,   16, 4);  break;
+            }
+        }
+
+        static void SetPart(SpriteRenderer sr, Sprite sprite, Color color, float y, float w, float h)
+        {
+            sr.sprite = sprite;
+            sr.color = color;
+            sr.transform.localPosition = new Vector3(0f, y * Px, 0f);
+            sr.transform.localScale = new Vector3(w * Px, h * Px, 1f);
+        }
+
         void LateUpdate()
         {
             if (_session == null) return;
@@ -108,10 +129,11 @@ namespace DigDeep
                 // 쉬는 자세(뒤로 젖힘)에서 앞으로 내려찍는다
                 f.tool.localRotation = Quaternion.Euler(0f, 0f, (1.2f - 1.6f * m.swing) * Mathf.Rad2Deg);
 
-                if (f.shownGrade != slot.grade)
+                int key = slot.grade * 16 + slot.typeIndex;
+                if (f.shownKey != key)
                 {
-                    f.shownGrade = slot.grade;
-                    f.toolHead.color = Grades.Color(slot.grade);
+                    f.shownKey = key;
+                    ShapeToolHead(f.toolHead, _session.Tools[slot.typeIndex].pattern, Grades.Color(slot.grade));
                     f.label.text = Grades.Name(slot.grade);
                 }
             }

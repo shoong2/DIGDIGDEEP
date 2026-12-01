@@ -20,7 +20,7 @@ namespace DigDeep.EditorTools
         const string Root = "Assets/_Project";
         const string ScenePath = Root + "/Scenes/Main.unity";
         const string ConfigPath = Root + "/ScriptableObjects/BalanceConfig.asset";
-        const string PickaxePath = Root + "/ScriptableObjects/Tools/Tool_Pickaxe.asset";
+        const string ToolsFolder = Root + "/ScriptableObjects/Tools";
         const string FontSourcePath = Root + "/Fonts/NanumSquareB.otf";
         const string FontAssetPath = Root + "/Fonts/NanumSquareB SDF.asset";
         const string TmpSettingsPath = "Assets/TextMesh Pro/Resources/TMP Settings.asset";
@@ -28,7 +28,7 @@ namespace DigDeep.EditorTools
         // 기준 해상도 1080×1920. 프로토타입(너비 360)의 px 값 × 3
         static readonly Vector2 Reference = new Vector2(1080, 1920);
         const float HudHeight = 200f;
-        const float PanelRatio = 0.4f;
+        const float PanelRatio = 0.42f;
 
         static readonly Color Ink = Hex(0x2B241C);
         static readonly Color Muted = Hex(0x857A68);
@@ -39,6 +39,11 @@ namespace DigDeep.EditorTools
         static readonly Color GreenDark = Hex(0x286640);
         static readonly Color Disabled = Hex(0xCDC3B0);
         static readonly Color Tunnel = Hex(0x3A2C22);
+        static readonly Color Gem = Hex(0x2FB3D9);
+        static readonly Color GemDark = Hex(0x1D82A1);
+
+        /// 비어 있어도 되는 참조 (인벤토리 칸에는 "빈 칸" 글씨가 없다)
+        static readonly HashSet<string> OptionalFields = new HashSet<string> { "emptyText" };
 
         static TMP_FontAsset _font;
         static Sprite _rounded, _knob;
@@ -59,7 +64,14 @@ namespace DigDeep.EditorTools
 
             EnsureFolder(Root + "/ScriptableObjects/Tools");
             BalanceConfig config = LoadOrCreate<BalanceConfig>(ConfigPath);
-            ToolData pickaxe = LoadOrCreate<ToolData>(PickaxePath);
+            // 순서 = ToolSlot.typeIndex. 세이브가 이 순서에 묶이므로 바꾸지 않는다
+            var tools = new Object[]
+            {
+                Tool("Tool_Pickaxe",  "곡괭이",       "한 칸을 세게",       2.4f, 1.0f,  ToolPatternKind.Single, 1.0f),
+                Tool("Tool_Shovel",   "삽",           "좌우 3칸을 한 번에", 1.6f, 0.55f, ToolPatternKind.Wide,   1.6f),
+                Tool("Tool_Drill",    "드릴",         "아래로 3칸 관통",    2.0f, 0.7f,  ToolPatternKind.Deep,   1.4f),
+                Tool("Tool_Dynamite", "다이너마이트", "주변 3×2 폭발",      0.7f, 1.1f,  ToolPatternKind.Blast,  2.2f),
+            };
             _font = LoadOrCreateFont();
             _rounded = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
             _knob = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
@@ -75,13 +87,15 @@ namespace DigDeep.EditorTools
 
             var game = new GameObject("Game").AddComponent<GameController>();
             Set(game, "config", config);
-            SetArray(game, "tools", new Object[] { pickaxe });
+            SetArray(game, "tools", tools);
 
             var strata = new GameObject("Strata").AddComponent<StrataView>();
             var miners = new GameObject("Miners").AddComponent<MinerView>();
             var hits = new GameObject("HitFeedback").AddComponent<HitFeedback>();
             Set(miners, "game", game); Set(miners, "font", _font);
             Set(hits, "game", game); Set(hits, "font", _font);
+            var rings = new GameObject("BlastRings").AddComponent<BlastRingView>();
+            Set(rings, "game", game);
 
             var es = new GameObject("EventSystem");
             es.AddComponent<EventSystem>();
@@ -106,8 +120,9 @@ namespace DigDeep.EditorTools
             Set(safeArea, "bottomFill", bottomFill);
 
             var field = Rect(safe, "Field", new Vector2(0f, PanelRatio), Vector2.one, Vector2.zero, new Vector2(0f, -HudHeight));
+            BannerView banner = BuildBanner(field);
             BuildHud(safe, game);
-            BuildPanel(safe, game);
+            BuildPanel(safe, game, banner);
             BuildOfflinePopup(canvasRt, game);
 
             Set(strata, "game", game);
@@ -121,7 +136,8 @@ namespace DigDeep.EditorTools
                 if (!(mb.GetType().Namespace ?? "").StartsWith("DigDeep")) continue;
                 var it = new SerializedObject(mb).GetIterator();
                 while (it.NextVisible(true))
-                    if (it.propertyType == SerializedPropertyType.ObjectReference && it.objectReferenceValue == null && it.name != "m_Script")
+                    if (it.propertyType == SerializedPropertyType.ObjectReference && it.objectReferenceValue == null
+                        && it.name != "m_Script" && !OptionalFields.Contains(it.name))
                         missing.Add($"{mb.name}.{mb.GetType().Name}.{it.propertyPath}");
             }
             if (missing.Count > 0) throw new System.InvalidOperationException("빈 참조: " + string.Join(", ", missing));
@@ -191,7 +207,7 @@ namespace DigDeep.EditorTools
 
         // ─────────────────────────── 하단 패널 ───────────────────────────
 
-        static void BuildPanel(RectTransform safe, GameController game)
+        static void BuildPanel(RectTransform safe, GameController game, BannerView banner)
         {
             var panel = Panel(safe, "Panel", PanelBg);
             Anchor(panel, Vector2.zero, new Vector2(1f, PanelRatio), Vector2.zero, Vector2.zero);
@@ -217,7 +233,7 @@ namespace DigDeep.EditorTools
             }
 
             BuildUpgradePage((RectTransform)pages[0].transform, game);
-            Placeholder((RectTransform)pages[1].transform, "도구 뽑기·장착·합성은 2단계에서 추가됩니다.");
+            BuildToolPage((RectTransform)pages[1].transform, game, banner);
             BuildRebirthPage((RectTransform)pages[2].transform, game);
 
             var tabs = panel.gameObject.AddComponent<TabBar>();
@@ -251,15 +267,7 @@ namespace DigDeep.EditorTools
                 Anchor(value, new Vector2(0f, 1f), Vector2.one, new Vector2(8, -176), new Vector2(-8, -128));
                 var button = Button(card, "Buy", "", 44, Green, Color.white, out TMP_Text buttonText);
                 Anchor((RectTransform)button.transform, Vector2.zero, new Vector2(1f, 0f), new Vector2(18, 20), new Vector2(-18, 152));
-                var colors = button.colors;
-                colors.normalColor = Green;
-                colors.highlightedColor = Green;
-                colors.selectedColor = Green;
-                colors.pressedColor = GreenDark;
-                colors.disabledColor = Disabled;
-                colors.colorMultiplier = 1f;
-                button.colors = colors;
-                button.image.color = Color.white;
+                StyleButton(button, Green, GreenDark);
 
                 var e = cards.GetArrayElementAtIndex(i);
                 e.FindPropertyRelative("kind").enumValueIndex = i;
@@ -278,6 +286,122 @@ namespace DigDeep.EditorTools
                             34, Muted, TextAlignmentOptions.TopLeft);
             note.textWrappingMode = TextWrappingModes.Normal;
             Anchor(note, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -CardHeight - 120));
+        }
+
+        static void BuildToolPage(RectTransform page, GameController game, BannerView banner)
+        {
+            const float EquipH = 120, Gap = 14, CellH = 88, CellGap = 12, PullH = 92;
+            var view = page.gameObject.AddComponent<ToolTabView>();
+            Set(view, "game", game);
+            Set(view, "banner", banner);
+
+            // 장착 칸 3개 = 광부 1~3
+            var equip = new Object[3];
+            for (int i = 0; i < 3; i++)
+            {
+                var cell = Slot(page, "Equip_" + (i + 1), 46, true, "광부 " + (i + 1));
+                Anchor((RectTransform)cell.transform, new Vector2(i / 3f, 1f), new Vector2((i + 1) / 3f, 1f),
+                       new Vector2(i == 0 ? 0 : 9, -EquipH), new Vector2(i == 2 ? 0 : -9, 0));
+                equip[i] = cell;
+            }
+
+            // 인벤토리 5×3
+            var inv = new Object[PlayerState.InventorySlots];
+            float top = -EquipH - Gap;
+            for (int i = 0; i < inv.Length; i++)
+            {
+                int row = i / 5, col = i % 5;
+                var cell = Slot(page, "Inv_" + i, 38, false, null);
+                float y = top - row * (CellH + CellGap);
+                Anchor((RectTransform)cell.transform, new Vector2(col / 5f, 1f), new Vector2((col + 1) / 5f, 1f),
+                       new Vector2(col == 0 ? 0 : CellGap / 2, y - CellH), new Vector2(col == 4 ? 0 : -CellGap / 2, y));
+                inv[i] = cell;
+            }
+
+            // 뽑기 버튼
+            float pullTop = top - 3 * CellH - 2 * CellGap - Gap;
+            var one = Button(page, "PullOne", "", 40, Gem, Color.white, out TMP_Text oneText);
+            Anchor((RectTransform)one.transform, new Vector2(0f, 1f), new Vector2(0.5f, 1f), new Vector2(0, pullTop - PullH), new Vector2(-9, pullTop));
+            StyleButton(one, Gem, GemDark);
+            var five = Button(page, "PullFive", "", 40, Gem, Color.white, out TMP_Text fiveText);
+            Anchor((RectTransform)five.transform, new Vector2(0.5f, 1f), new Vector2(1f, 1f), new Vector2(9, pullTop - PullH), new Vector2(0, pullTop));
+            StyleButton(five, Gem, GemDark);
+
+            var hint = Text(page, "Hint", "", 30, Muted, TextAlignmentOptions.TopLeft);
+            hint.textWrappingMode = TextWrappingModes.Normal;
+            Anchor(hint, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, pullTop - PullH - 10));
+
+            SetArray(view, "equipSlots", equip);
+            SetArray(view, "inventorySlots", inv);
+            Set(view, "pullOneButton", one);
+            Set(view, "pullFiveButton", five);
+            Set(view, "pullOneText", oneText);
+            Set(view, "pullFiveText", fiveText);
+            Set(view, "hintText", hint);
+        }
+
+        /// 도구 칸 하나: 등급(크게) + 이름. 장착 칸은 "광부 n" 꼬리표와 "빈 칸" 글씨가 붙는다.
+        static ToolSlotView Slot(RectTransform parent, string name, float gradeSize, bool equip, string tag)
+        {
+            var rt = Panel(parent, name, Hex(0xEFE6D3), _rounded);
+            var img = rt.GetComponent<Image>();
+            img.raycastTarget = true;
+            var button = rt.gameObject.AddComponent<Button>();
+            button.targetGraphic = img;
+            button.transition = Selectable.Transition.None;
+            var frame = rt.gameObject.AddComponent<Outline>();
+            frame.effectDistance = new Vector2(6, -6);
+            frame.enabled = false;
+
+            var grade = Text(rt, "Grade", "", gradeSize, Color.white, TextAlignmentOptions.Center);
+            Anchor(grade, new Vector2(0f, 0.42f), Vector2.one, new Vector2(4, 0), new Vector2(-4, equip ? -18 : 0));
+            var toolName = Text(rt, "Name", "", equip ? 28 : 22, Color.white, TextAlignmentOptions.Center);
+            Anchor(toolName, Vector2.zero, new Vector2(1f, 0.45f), new Vector2(4, 4), new Vector2(-4, 0));
+
+            TMP_Text empty = null;
+            if (equip)
+            {
+                var label = Text(rt, "Tag", tag, 22, new Color(0f, 0f, 0f, 0.5f), TextAlignmentOptions.TopLeft);
+                Anchor(label, Vector2.zero, Vector2.one, new Vector2(14, 0), new Vector2(0, -8));
+                empty = Text(rt, "Empty", "빈 칸", 30, Hex(0xB9AD96), TextAlignmentOptions.Center);
+                Stretch(empty);
+            }
+
+            var view = rt.gameObject.AddComponent<ToolSlotView>();
+            Set(view, "button", button);
+            Set(view, "background", img);
+            Set(view, "frame", frame);
+            Set(view, "gradeText", grade);
+            Set(view, "nameText", toolName);
+            if (empty != null) Set(view, "emptyText", empty);
+            return view;
+        }
+
+        static BannerView BuildBanner(RectTransform field)
+        {
+            var root = Rect(field, "Banner", new Vector2(0.06f, 0.80f), new Vector2(0.94f, 0.95f));
+            var group = root.gameObject.AddComponent<CanvasGroup>();
+            var bg = Panel(root, "Back", new Color(0f, 0f, 0f, 0.45f), _rounded);
+            Stretch(bg);
+            var text = Text(root, "Text", "", 64, Color.white, TextAlignmentOptions.Center);
+            Stretch(text);
+            var view = root.gameObject.AddComponent<BannerView>();
+            Set(view, "text", text);
+            Set(view, "group", group);
+            return view;
+        }
+
+        static void StyleButton(Button b, Color normal, Color pressed)
+        {
+            var colors = b.colors;
+            colors.normalColor = normal;
+            colors.highlightedColor = normal;
+            colors.selectedColor = normal;
+            colors.pressedColor = pressed;
+            colors.disabledColor = Disabled;
+            colors.colorMultiplier = 1f;
+            b.colors = colors;
+            b.image.color = Color.white;
         }
 
         static void BuildRebirthPage(RectTransform page, GameController game)
@@ -352,6 +476,27 @@ namespace DigDeep.EditorTools
         }
 
         // ─────────────────────────── 에셋 ───────────────────────────
+
+        /// 도구 에셋. 처음 만들 때만 값을 넣는다 - 인스펙터에서 조정한 값은 덮어쓰지 않는다.
+        /// 곡괭이는 1단계에서 이미 만들어졌으므로 2단계에서 추가된 암반 배율만 비어 있으면 채운다.
+        static ToolData Tool(string file, string displayName, string desc, float rate, float mult, ToolPatternKind pattern, float boss)
+        {
+            string path = ToolsFolder + "/" + file + ".asset";
+            bool isNew = AssetDatabase.LoadAssetAtPath<ToolData>(path) == null;
+            ToolData t = LoadOrCreate<ToolData>(path);
+            if (isNew)
+            {
+                t.displayName = displayName;
+                t.description = desc;
+                t.rate = rate;
+                t.damageMultiplier = mult;
+                t.pattern = pattern;
+            }
+            if (isNew || t.bossMultiplier <= 0f) t.bossMultiplier = boss;
+            EditorUtility.SetDirty(t);
+            AssetDatabase.SaveAssets();
+            return t;
+        }
 
         static T LoadOrCreate<T>(string path) where T : ScriptableObject
         {

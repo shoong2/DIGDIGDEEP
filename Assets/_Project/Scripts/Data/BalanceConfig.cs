@@ -67,6 +67,11 @@ namespace DigDeep
         public double toolBaseDamage = 4;
         public double toolGradeGrowth = 2.4;
 
+        [Header("도구 뽑기 (보석)")]
+        public int gachaCost = 20;
+        [Tooltip("등급별 확률 [D, C, B, A]. 합이 1보다 작으면 나머지는 D")]
+        public float[] gachaGradeChances = { 0.6f, 0.3f, 0.09f, 0.01f };
+
         [Header("기본 강화 (골드)")]
         public double powGrowth = 1.14;
         public double powCostBase = 8, powCostGrowth = 1.17;

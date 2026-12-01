@@ -10,7 +10,18 @@ namespace DigDeep
     {
         const int Size = 64;
 
-        static Sprite _square, _block, _circle, _oreDots;
+        static Sprite _square, _block, _circle, _oreDots, _triangle, _ring;
+
+        /// 위쪽을 향한 삼각형 (드릴 날)
+        public static Sprite Triangle => _triangle ? _triangle : (_triangle = Make("Triangle", (x, y) =>
+        {
+            float py = (y + 0.5f) / Size, px = Mathf.Abs((x + 0.5f) / Size - 0.5f);
+            return Mathf.Clamp01(((1f - py) * 0.5f - px) * Size + 0.5f);
+        }));
+
+        /// 테두리만 있는 원 (폭발 링). 두께는 반지름의 약 12%
+        public static Sprite Ring => _ring ? _ring : (_ring = Make("Ring", (x, y) =>
+            Mathf.Min(Disc(x, y, 0.5f, 0.5f, 0.5f), 1f - Disc(x, y, 0.5f, 0.5f, 0.44f))));
 
         public static Sprite Square => _square ? _square : (_square = Make("Square", (x, y) => 1f));
 
@@ -38,7 +49,7 @@ namespace DigDeep
         /// value가 1이면 불투명한 흰색, 0~1 사이 값은 회색 음영 또는 가장자리 알파로 쓴다.
         static Sprite Make(string name, System.Func<int, int, float> value)
         {
-            bool alpha = name == "Circle" || name == "OreDots";
+            bool alpha = name != "Square" && name != "Block";
             var tex = new Texture2D(Size, Size, TextureFormat.RGBA32, false)
             {
                 name = name,

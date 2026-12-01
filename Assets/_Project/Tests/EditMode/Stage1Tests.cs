@@ -215,6 +215,13 @@ namespace DigDeep.Tests
             Assert.AreEqual(0, s.cash);
         }
 
+        [TestCase(52.9, "52초")]
+        [TestCase(720, "12분")]
+        [TestCase(3600, "1시간")]
+        [TestCase(4800, "1시간 20분")]
+        public void Offline_duration_text(double seconds, string expected)
+            => Assert.AreEqual(expected, OfflinePopupView.Duration(seconds));
+
         [Test]
         public void First_launch_pays_nothing()
         {

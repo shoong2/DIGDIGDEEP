@@ -17,3 +17,4 @@ MonoBehaviour:
   rate: 2.4
   damageMultiplier: 1
   pattern: 0
+  bossMultiplier: 1
