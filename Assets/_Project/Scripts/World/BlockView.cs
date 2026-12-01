@@ -16,12 +16,13 @@ namespace DigDeep
         const float BarHeight = 0.08f;
         const float BarY = 0.40f;   // 블록 윗부분
 
+        static readonly Color EdgeColor = new Color(0f, 0f, 0f, 0.28f);
+        static readonly Color FlashColor = new Color(1f, 1f, 1f, 0.6f);
         static readonly Color BarBack = new Color(0f, 0f, 0f, 0.4f);
         static readonly Color BarFill = new Color32(0xFF, 0xD2, 0x5A, 255);
 
         // 풀이 Instantiate로 복제할 때 자식 참조가 따라오려면 직렬화 필드여야 한다
-        [SerializeField] SpriteRenderer _body, _ore, _barBack, _barFill;
-        Color _color;
+        [SerializeField] SpriteRenderer _body, _flashFx, _barBack, _barFill;
         float _flash;
         bool _animating;
 
@@ -40,10 +41,14 @@ namespace DigDeep
             v._body.sprite = RuntimeSprites.Block;
             v._body.sortingOrder = 0;
 
-            v._ore = Child(go.transform, "Ore", RuntimeSprites.OreDots, 1, Vector3.zero, Vector3.one);
-            v._barBack = Child(go.transform, "BarBack", RuntimeSprites.Square, 2,
+            Child(go.transform, "Edge", RuntimeSprites.BlockEdge, 1, Vector3.zero, Vector3.one).color = EdgeColor;
+            // 그림 위를 흰색으로 덮어 번쩍인다 (그림에 흰색을 곱하면 원래 그림 그대로라 번쩍이지 않는다)
+            v._flashFx = Child(go.transform, "Flash", RuntimeSprites.Square, 2, Vector3.zero, Vector3.one);
+            v._flashFx.color = FlashColor;
+            v._flashFx.enabled = false;
+            v._barBack = Child(go.transform, "BarBack", RuntimeSprites.Square, 3,
                 new Vector3(0f, BarY, 0f), new Vector3(BarWidth, BarHeight, 1f));
-            v._barFill = Child(go.transform, "BarFill", RuntimeSprites.Square, 3,
+            v._barFill = Child(go.transform, "BarFill", RuntimeSprites.Square, 4,
                 new Vector3(0f, BarY, 0f), new Vector3(BarWidth, BarHeight, 1f));
             v._barBack.color = BarBack;
             v._barFill.color = BarFill;
@@ -62,16 +67,17 @@ namespace DigDeep
             return sr;
         }
 
-        public void Bind(int depth, int col, Vector3 position, Color body, Color ore)
+        /// <param name="sprite">블록 그림 (광석이면 광석 그림)</param>
+        /// <param name="tint">지층 물들임 × 깊이 어둡기</param>
+        public void Bind(int depth, int col, Vector3 position, Sprite sprite, Color tint)
         {
             Depth = depth;
             Col = col;
             transform.position = position;
             transform.localScale = Vector3.one;
-            _color = body;
-            _body.color = body;
-            _ore.enabled = ore.a > 0f;
-            _ore.color = ore;
+            _body.sprite = sprite;
+            _body.color = tint;
+            _flashFx.enabled = false;
             _flash = 0f;
             _animating = false;
             SetBar(1f, false);
@@ -79,10 +85,9 @@ namespace DigDeep
         }
 
         /// 지층 깊은 곳을 어둡게 할 때 바뀐 색을 다시 칠한다.
-        public void SetColor(Color body)
+        public void SetColor(Color tint)
         {
-            _color = body;
-            if (!_animating) _body.color = body;
+            _body.color = tint;
         }
 
         public void SetBar(float ratio, bool visible)
@@ -100,7 +105,7 @@ namespace DigDeep
 
         public void PlayHit()
         {
-            _body.color = Color.white;   // 번쩍
+            _flashFx.enabled = true;   // 번쩍
             _flash = FlashTime;
             transform.localScale = Vector3.one * PunchScale;
             _animating = true;
@@ -109,6 +114,7 @@ namespace DigDeep
         public void Hide()
         {
             _animating = false;
+            _flashFx.enabled = false;
             gameObject.SetActive(false);
         }
 
@@ -118,7 +124,7 @@ namespace DigDeep
 
             float dt = Time.deltaTime;
             _flash -= dt;
-            if (_flash <= 0f) _body.color = _color;
+            if (_flash <= 0f) _flashFx.enabled = false;
             transform.localScale = Vector3.Lerp(transform.localScale, Vector3.one, RecoverSpeed * dt);
 
             if (_flash <= 0f && (transform.localScale - Vector3.one).sqrMagnitude < 0.0001f)

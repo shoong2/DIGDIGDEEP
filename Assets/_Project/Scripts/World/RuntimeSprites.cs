@@ -10,7 +10,7 @@ namespace DigDeep
     {
         const int Size = 64;
 
-        static Sprite _square, _block, _circle, _oreDots, _triangle, _ring;
+        static Sprite _square, _block, _blockEdge, _circle, _oreDots, _triangle, _ring;
 
         /// 위쪽을 향한 삼각형 (드릴 날)
         public static Sprite Triangle => _triangle ? _triangle : (_triangle = Make("Triangle", (x, y) =>
@@ -28,6 +28,11 @@ namespace DigDeep
         /// 오른쪽·아래 가장자리가 살짝 어두운 블록 (프로토타입의 지층 음영)
         public static Sprite Block => _block ? _block : (_block = Make("Block", (x, y) =>
             x >= Size - 4 || y < 5 ? 0.82f : 1f));
+
+        /// 블록 그림 위에 얹는 테두리 그림자 (오른쪽·아래는 진하게, 왼쪽·위는 옅게).
+        /// 이음매 없는 그림이 같은 흙으로 이어져도 칸 경계가 읽힌다
+        public static Sprite BlockEdge => _blockEdge ? _blockEdge : (_blockEdge = Make("BlockEdge", (x, y) =>
+            x >= Size - 3 || y < 3 ? 1f : x < 2 || y >= Size - 2 ? 0.4f : 0f));
 
         public static Sprite Circle => _circle ? _circle : (_circle = Make("Circle", (x, y) =>
             Disc(x, y, 0.5f, 0.5f, 0.5f)));

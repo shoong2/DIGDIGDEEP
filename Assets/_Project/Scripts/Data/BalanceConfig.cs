@@ -116,11 +116,10 @@ namespace DigDeep
         /// 환생 조건: 첫 암반(bossInterval m 행)을 깨고 그 아래로 내려감
         public int RebirthUnlockDepth => bossInterval + 1;
 
-        public LayerData LayerAt(int depth)
-        {
-            int i = Mathf.Max(0, depth) / Mathf.Max(1, layerInterval);
-            return layers[i % layers.Length];
-        }
+        public LayerData LayerAt(int depth) => layers[LayerIndexAt(depth)];
+
+        /// 이 깊이의 지층 번호 (layers 순환)
+        public int LayerIndexAt(int depth) => Mathf.Max(0, depth) / Mathf.Max(1, layerInterval) % layers.Length;
 
         static OreData Ore(string n, float chance, float gold, float hp, int gems, Color color)
             => new OreData { name = n, chance = chance, goldMultiplier = gold, hpMultiplier = hp, gems = gems, color = color };
