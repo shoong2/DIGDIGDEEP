@@ -1,37 +1,48 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace DigDeep
 {
     /// <summary>
-    /// 광부 분대를 도형으로 그린다. 장착 칸이 빈 광부는 숨긴다.
-    /// 크기는 프로토타입(칸 너비 약 51px)의 픽셀 값을 칸 단위로 옮긴 것.
+    /// 광부 분대를 SPUM 캐릭터 프리팹으로 그린다. 장착 칸이 빈 광부는 숨긴다.
+    /// 애니메이션 전환은 애니메이터 전환선 없이 여기서 직접 Play 한다:
+    /// 움직이면 Move, 서 있으면 Idle, 다음 타격이 다가오면 Attack을 미리 틀어
+    /// 도구가 내려오는 순간(ImpactTime)이 실제로 블록이 깎이는 순간과 맞게 한다.
     /// </summary>
     public class MinerView : MonoBehaviour
     {
-        const float Px = 1f / 51.4f;      // 프로토타입 1픽셀 = 칸 단위
-        const float Scale = 1.25f;        // 휴대폰에서 잘 보이게 살짝 키움
+        const float Scale = 1.4f;              // SPUM 캐릭터(약 0.66칸)를 한 칸 가까이로
+        const float LabelY = 1.05f;
         const int Order = 10;
+        const string ToolHeadName = "ToolHead";
 
-        static readonly Color Shadow = new Color(0f, 0f, 0f, 0.2f);
-        static readonly Color Body = new Color32(0x3B, 0x6F, 0xB6, 255);
-        static readonly Color Skin = new Color32(0xFF, 0xD9, 0xB8, 255);
-        static readonly Color Helmet = new Color32(0xFF, 0xC2, 0x1A, 255);
-        static readonly Color Lamp = new Color32(0xFF, 0xF6, 0xB0, 255);
-        static readonly Color Handle = new Color32(0x7A, 0x55, 0x32, 255);
-        static readonly Color Dynamite = new Color32(0xDD, 0x33, 0x33, 255);
+        // 도끼 내리찍기 클립(AxeAttack_1): 길이 0.717초, 도구가 앞으로 내려오는 순간 약 0.40초
+        const float AttackLength = 0.717f;
+        const float ImpactTime = 0.40f;
+        const float MoveEpsilon = 0.002f;      // 한 프레임에 이만큼 넘게 움직이면 걷는 중
+
+        static readonly int IdleState = Animator.StringToHash("Idle");
+        static readonly int MoveState = Animator.StringToHash("Move");
+        static readonly int AttackState = Animator.StringToHash("Attack");
 
         [SerializeField] GameController game;
         [SerializeField] TMP_FontAsset font;
+        [SerializeField] GameObject minerPrefab;
 
         class Figure
         {
-            public Transform root, tool;
+            public Transform root, body;
+            public Animator anim;
             public SpriteRenderer toolHead;
             public TextMeshPro label;
             public int shownKey = -1;   // 등급·종류가 바뀔 때만 다시 칠한다
             public float y, vy;         // 화면상 발 높이와 낙하 속도
             public bool placed;
+            public float lastX, lastSwing;
+            public int facing = 1;      // SPUM 캐릭터는 왼쪽을 본다: 1 = 왼쪽, -1 = 오른쪽
+            public int loopState;       // 지금 틀고 있는 Idle/Move
+            public float attackT = -1f; // 공격 클립 재생 위치(초). 음수면 공격 중이 아님
         }
 
         Figure[] _figures;
@@ -61,23 +72,18 @@ namespace DigDeep
             var f = new Figure();
             f.root = new GameObject("Miner" + (index + 1)).transform;
             f.root.SetParent(transform, false);
-            f.root.localScale = Vector3.one * Scale;
 
-            Part(f.root, RuntimeSprites.Circle, Shadow, 0f, 0f, 24, 6, Order);
-            Part(f.root, RuntimeSprites.Square, Body, 0f, 11, 16, 18, Order + 1);
-            Part(f.root, RuntimeSprites.Circle, Helmet, 0f, 29, 18, 18, Order + 1);   // 머리 뒤에 깔린 헬멧
-            Part(f.root, RuntimeSprites.Circle, Skin, 0f, 26, 16, 16, Order + 2);
-            Part(f.root, RuntimeSprites.Square, Lamp, 0f, 34, 4, 4, Order + 3);
-
-            f.tool = new GameObject("Tool").transform;
-            f.tool.SetParent(f.root, false);
-            f.tool.localPosition = new Vector3(8 * Px, 14 * Px, 0f);
-            Part(f.tool, RuntimeSprites.Square, Handle, 0f, 7, 3, 18, Order + 4);
-            f.toolHead = Part(f.tool, RuntimeSprites.Square, Color.white, 0f, 16, 16, 4, Order + 5);
+            GameObject body = Instantiate(minerPrefab, f.root, false);
+            f.body = body.transform;
+            f.body.localScale = Vector3.one * Scale;
+            f.anim = body.GetComponentInChildren<Animator>();
+            foreach (var group in body.GetComponentsInChildren<SortingGroup>()) group.sortingOrder = Order;
+            foreach (var sr in body.GetComponentsInChildren<SpriteRenderer>(true))
+                if (sr.name == ToolHeadName) f.toolHead = sr;
 
             var labelGo = new GameObject("Grade");
             labelGo.transform.SetParent(f.root, false);
-            labelGo.transform.localPosition = new Vector3(0f, 46 * Px, 0f);
+            labelGo.transform.localPosition = new Vector3(0f, LabelY, 0f);
             f.label = labelGo.AddComponent<TextMeshPro>();
             if (font != null) f.label.font = font;
             f.label.fontSize = 2f;
@@ -88,40 +94,6 @@ namespace DigDeep
             f.label.rectTransform.sizeDelta = new Vector2(1f, 0.4f);
             f.label.sortingOrder = Order + 6;
             return f;
-        }
-
-        /// 프로토타입 픽셀 좌표(가운데 x, 바닥 기준 y, 크기)로 부품 하나를 만든다.
-        static SpriteRenderer Part(Transform parent, Sprite sprite, Color color, float x, float y, float w, float h, int order)
-        {
-            var go = new GameObject(sprite.name);
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = new Vector3(x * Px, y * Px, 0f);
-            go.transform.localScale = new Vector3(w * Px, h * Px, 1f);
-            var sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = sprite;
-            sr.color = color;
-            sr.sortingOrder = order;
-            return sr;
-        }
-
-        /// 도구 머리 모양 (프로토타입 그대로): 곡괭이 가로 날, 삽 넓은 날, 드릴 삼각 날, 다이너마이트 빨간 통
-        static void ShapeToolHead(SpriteRenderer head, ToolPatternKind kind, Color gradeColor)
-        {
-            switch (kind)
-            {
-                case ToolPatternKind.Wide:  SetPart(head, RuntimeSprites.Square,   gradeColor, 19.5f, 10, 9);  break;
-                case ToolPatternKind.Deep:  SetPart(head, RuntimeSprites.Triangle, gradeColor, 22f,   10, 12); break;
-                case ToolPatternKind.Blast: SetPart(head, RuntimeSprites.Square,   Dynamite,   19f,   8,  10); break;
-                default:                    SetPart(head, RuntimeSprites.Square,   gradeColor, 16f,   16, 4);  break;
-            }
-        }
-
-        static void SetPart(SpriteRenderer sr, Sprite sprite, Color color, float y, float w, float h)
-        {
-            sr.sprite = sprite;
-            sr.color = color;
-            sr.transform.localPosition = new Vector3(0f, y * Px, 0f);
-            sr.transform.localScale = new Vector3(w * Px, h * Px, 1f);
         }
 
         const float Gravity = 60f;      // 칸/초². 2칸을 약 0.26초에 떨어진다
@@ -149,6 +121,7 @@ namespace DigDeep
             if (_session == null) return;
             PlayerState state = _session.State;
             float half = _session.Config.cols * 0.5f;
+            float dt = Time.deltaTime;
 
             for (int i = 0; i < _figures.Length; i++)
             {
@@ -156,24 +129,73 @@ namespace DigDeep
                 ToolSlot slot = state.equipped[i];
                 bool active = !slot.IsEmpty;
                 if (f.root.gameObject.activeSelf != active) f.root.gameObject.SetActive(active);
-                if (!active) { f.placed = false; continue; }   // 다시 장착되면 바닥에서 시작
+                if (!active) { f.placed = false; f.attackT = -1f; f.loopState = 0; continue; }   // 다시 장착되면 바닥에서 시작
 
                 Miner m = _session.Squad.Miners[i];
                 float ground = -_session.Squad.GroundRow(i);
-                if (!f.placed) { f.y = ground; f.vy = 0f; f.placed = true; }
-                f.y = Settle(f.y, ref f.vy, ground, Time.deltaTime);
+                if (!f.placed) { f.y = ground; f.vy = 0f; f.placed = true; f.lastX = m.x; f.lastSwing = m.swing; }
+                f.y = Settle(f.y, ref f.vy, ground, dt);
                 f.root.localPosition = new Vector3(m.x - half, f.y, 0f);
-                // 쉬는 자세(뒤로 젖힘)에서 앞으로 내려찍는다
-                f.tool.localRotation = Quaternion.Euler(0f, 0f, (1.2f - 1.6f * m.swing) * Mathf.Rad2Deg);
+
+                float dx = m.x - f.lastX;
+                f.lastX = m.x;
+                bool moving = Mathf.Abs(dx) > MoveEpsilon;
+                if (moving) f.facing = dx < 0f ? 1 : -1;
+                f.body.localScale = new Vector3(Scale * f.facing, Scale, 1f);
+
+                ToolData tool = _session.Tools[slot.typeIndex];
+                Animate(f, m, moving, Formulas.SwingInterval(_session.Config, state, tool), dt);
 
                 int key = slot.grade * 16 + slot.typeIndex;
                 if (f.shownKey != key)
                 {
                     f.shownKey = key;
-                    ShapeToolHead(f.toolHead, _session.Tools[slot.typeIndex].pattern, Grades.Color(slot.grade));
+                    if (f.toolHead != null) f.toolHead.color = Grades.Color(slot.grade);
                     f.label.text = Grades.Name(slot.grade);
                 }
             }
+        }
+
+        /// <param name="interval">게임 시간 기준 타격 간격(초)</param>
+        void Animate(Figure f, Miner m, bool moving, float interval, float dt)
+        {
+            int gameSpeed = Mathf.Max(1, game.Speed);
+            // 실제 시간 기준 간격보다 내려찍기가 길면 그만큼 빨리 튼다
+            float realInterval = interval / gameSpeed;
+            float speed = Mathf.Max(1f, ImpactTime / (realInterval * 0.85f));
+            float realCooldown = m.cooldown / gameSpeed;
+
+            bool justHit = m.swing > f.lastSwing + 0.5f;
+            f.lastSwing = m.swing;
+
+            if (f.attackT >= 0f)
+            {
+                f.attackT += dt * speed;
+                if (f.attackT >= AttackLength) f.attackT = -1f;
+            }
+
+            if (justHit && (f.attackT < 0f || f.attackT > ImpactTime + 0.1f))
+                StartAttack(f, ImpactTime, speed);              // 미리 못 틀었으면 찍는 장면부터
+            else if (f.attackT < 0f && !moving && realCooldown > 0f && realCooldown * speed <= ImpactTime)
+                StartAttack(f, ImpactTime - realCooldown * speed, speed);   // 다음 타격에 맞춰 미리 든다
+
+            if (f.attackT >= 0f) { f.anim.speed = speed; return; }
+
+            int loop = moving ? MoveState : IdleState;
+            f.anim.speed = 1f;
+            if (f.loopState != loop)
+            {
+                f.loopState = loop;
+                f.anim.Play(loop, 0, 0f);
+            }
+        }
+
+        static void StartAttack(Figure f, float at, float speed)
+        {
+            f.attackT = Mathf.Max(0f, at);
+            f.loopState = 0;
+            f.anim.speed = speed;
+            f.anim.Play(AttackState, 0, f.attackT / AttackLength);
         }
     }
 }
