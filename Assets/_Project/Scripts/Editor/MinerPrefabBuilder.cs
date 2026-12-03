@@ -219,6 +219,10 @@ namespace DigDeep.EditorTools
             var move = sm.AddState("Move"); move.motion = Clip(MoveClip);
             var atk = sm.AddState("Attack"); atk.motion = attack;
             sm.defaultState = idle;
+            // CreateAnimatorControllerAtPath는 파일을 먼저 쓰고 층·상태를 나중에 메모리에만 붙인다.
+            // 여기서 저장하지 않으면 디스크에는 층이 없는 빈 컨트롤러가 남아 광부가 전혀 움직이지 않는다
+            EditorUtility.SetDirty(ctrl);
+            AssetDatabase.SaveAssetIfDirty(ctrl);
             return ctrl;
         }
 

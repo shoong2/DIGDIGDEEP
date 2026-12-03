@@ -99,11 +99,21 @@ namespace DigDeep
             bool Crossed(float mark) => mark > 0f && attackTime >= mark && (prev < mark || prev > attackTime);
             bool toss = pose != null && !pose.freezePreview && pose.tossTime > 0f && Crossed(pose.tossTime);
             bool strike = sparks && Crossed(impactTime);
-            if (leanBody != null && leanAngle != 0f)
+            if (leanBody != null)
             {
-                // SPUM은 +x 크기에서 왼쪽을 본다: 앞으로 숙이기 = 반시계. 좌우가 뒤집히면 반대로
-                float sign = Mathf.Sign(leanBody.lossyScale.x);
-                leanBody.RotateAround(leanBody.position, Vector3.forward, leanAngle * sign);
+                // 애니메이션이 이번 프레임에 몸통 회전을 쓰지 않았으면 (쓰는 곡선이 없는 클립) 지난 프레임에
+                // 숙인 각도가 그대로 남아 있다: 숙이기 전으로 되돌려야 매 프레임 쌓여 빙글빙글 돌지 않는다
+                if (_leaned && leanBody.localRotation == _afterLean) leanBody.localRotation = _beforeLean;
+                _leaned = false;
+                if (leanAngle != 0f)
+                {
+                    _beforeLean = leanBody.localRotation;
+                    // SPUM은 +x 크기에서 왼쪽을 본다: 앞으로 숙이기 = 반시계. 좌우가 뒤집히면 반대로
+                    float sign = Mathf.Sign(leanBody.lossyScale.x);
+                    leanBody.RotateAround(leanBody.position, Vector3.forward, leanAngle * sign);
+                    _afterLean = leanBody.localRotation;
+                    _leaned = true;
+                }
             }
             bool hold = holdPoint != null && tool != null;
             Vector3 at = Vector3.zero;
@@ -140,6 +150,8 @@ namespace DigDeep
         }
 
         float _lastAttackTime = -1f;
+        bool _leaned;
+        Quaternion _beforeLean, _afterLean;
         Vector2[] _targets;
 
         /// 자세 에셋 값을 이 광부에 옮긴다. MinerView도 impactTime·attackLength를 읽으므로 같이 맞춘다
