@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace DigDeep
 {
-    /// <summary>환생 탭 아래쪽의 영구 강화 카드 3장 (파워+/속도+/수익+).</summary>
+    /// <summary>환생 시트 아래쪽의 영구 강화 줄 3개 (파워/속도/수익). 비용은 환생석.</summary>
     public class PermanentUpgradeView : MonoBehaviour
     {
         [SerializeField] GameController game;
@@ -39,8 +39,9 @@ namespace DigDeep
                 if (level != card.shownLevel)
                 {
                     card.shownLevel = level;
-                    card.valueText.text = $"Lv {level} · +{PermanentUpgradeSystem.BonusPercent(cfg, s, card.kind)}%";
-                    card.buttonText.text = "환생석 " + PermanentUpgradeSystem.Cost(cfg, s, card.kind);
+                    card.valueText.text = $"+{PermanentUpgradeSystem.BonusPercent(cfg, s, card.kind)}%";
+                    card.levelText.text = "Lv." + level;
+                    card.buttonText.text = PermanentUpgradeSystem.Cost(cfg, s, card.kind).ToString();
                     stonesChanged = true;
                 }
                 if (stonesChanged)
