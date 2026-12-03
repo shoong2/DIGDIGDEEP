@@ -195,6 +195,7 @@ namespace DigDeep
             else if (f.attackT < 0f && !moving && realCooldown > 0f && realCooldown * speed <= rig.impactTime)
                 StartAttack(f, rig.impactTime - realCooldown * speed, speed);   // 다음 타격에 맞춰 미리 든다
 
+            rig.attackTime = f.attackT;
             if (f.attackT >= 0f) { f.anim.speed = speed; return; }
             PlayLoop(f, moving ? MoveState : IdleState);
         }
@@ -208,6 +209,7 @@ namespace DigDeep
             bool working = !moving && f.sinceHit < interval * 1.5f;
 
             PlayLoop(f, moving ? MoveState : working ? AttackState : IdleState);
+            f.rig.drilling = working;
             if (working)
             {
                 f.body.localPosition = new Vector3(Random.Range(-DrillShake, DrillShake), Random.Range(-DrillShake, DrillShake) * 0.5f, 0f);

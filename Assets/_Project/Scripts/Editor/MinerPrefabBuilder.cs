@@ -20,10 +20,12 @@ namespace DigDeep.EditorTools
         const string IdleClip = Clips + "Legacy/0_Unit/1_Animation/00_Idle/0_idle.anim";
         const string MoveClip = Clips + "Legacy/0_Unit/1_Animation/01_Move/0_move.anim";
         const string AxeClip = Clips + "Ver300/0_Unit/1_Animation/02_Attack/00_MeleeAttack/AxeAttack_1.anim";
-        const string ThrustClip = Clips + "Ver300/0_Unit/1_Animation/02_Attack/00_MeleeAttack/LongSpearAttack_1.anim";
         const string SwingClip = Clips + "Legacy/0_Unit/1_Animation/02_Attack/00_MeleeAttack/0_Attack_Normal.anim";
 
         public const string ToolHeadName = "ToolHead";
+        const float UpperHandGap = 0.08f;   // 드릴 손잡이에서 두 손 사이 간격 (P_Body 기준)
+        const string PoseFolder = "Assets/_Project/ScriptableObjects";
+        static readonly Vector3 BellyHold = new Vector3(-0.02f, -0.11f, 0f);   // P_Body 기준: 배꼽 앞 (드릴)
 
         class Spec
         {
@@ -31,14 +33,19 @@ namespace DigDeep.EditorTools
             public float tilt;          // 도구를 손에 쥔 각도. SPUM 동작은 칼 기준이라 도구마다 기울여 맞춘다
             public float impactTime;    // 공격 클립에서 도구가 블록에 닿는 순간
             public bool continuous;     // 드릴: 휘두르지 않고 붙어서 계속 판다
+            public bool sparks;         // 블록에 닿을 때 불꽃 (곡괭이: 암반에서)
+            public bool holdInFront;    // 도구를 몸 앞으로 가져와 아래로 세워 두 손으로 쥔다
+            public Vector3 holdAt = BellyHold;   // 쥐는 점 (P_Body 기준)
+            public bool posed;          // 자세 에셋(MinerPose_{id})으로 두 손이 자루를 잡고 코드로 움직인다 (삽). 쥐는 점·기울기·허리·공격 경로·타격 시점은 에셋 값
+            public float leanAngle;     // 허리를 앞으로 굽히는 각도 (자세 에셋이 없는 도구)
         }
 
         // ToolPatternKind 순서와 같아야 한다
         static readonly Spec[] Specs =
         {
-            new Spec { id = "Pickaxe",  unit = "SPUM_20240911215638389", tool = "pickaxe",  attackClip = AxeClip,    tilt = 30f,  impactTime = 0.46f },
-            new Spec { id = "Shovel",   unit = "SPUM_20240911215639493", tool = "shovel",   attackClip = ThrustClip, tilt = 60f,  impactTime = 0.22f },
-            new Spec { id = "Drill",    unit = "SPUM_20240911215639580", tool = "drill",    attackClip = IdleClip,   tilt = 110f, impactTime = 0f, continuous = true },
+            new Spec { id = "Pickaxe",  unit = "SPUM_20240911215638389", tool = "pickaxe",  attackClip = AxeClip,    tilt = 30f,  impactTime = 0.46f, sparks = true },
+            new Spec { id = "Shovel",   unit = "SPUM_20240911215639493", tool = "shovel",   attackClip = IdleClip,   tilt = 0f,   impactTime = 0f, holdInFront = true, posed = true },
+            new Spec { id = "Drill",    unit = "SPUM_20240911215639580", tool = "drill",    attackClip = IdleClip,   tilt = 110f, impactTime = 0f, continuous = true, holdInFront = true },
             new Spec { id = "Dynamite", unit = "SPUM_20240911215639748", tool = "dynamite", attackClip = SwingClip,  tilt = 0f,   impactTime = 0.25f },
         };
 
@@ -91,7 +98,7 @@ namespace DigDeep.EditorTools
             Material spriteMat = DefaultSpriteMaterial();
             foreach (var sr in go.GetComponentsInChildren<SpriteRenderer>(true)) sr.sharedMaterial = spriteMat;
 
-            foreach (var name in new[] { "L_Shield", "R_Shield", "L_Weapon", "7_Hair", "12_Helmet2" }) ClearSprite(go, name);
+            foreach (var name in new[] { "L_Shield", "R_Shield", "L_Weapon", "R_Weapon", "7_Hair", "12_Helmet2" }) ClearSprite(go, name);
             Find(go.transform, "P_Back").gameObject.SetActive(false);   // 망토
             Find(go.transform, "11_Helmet1").GetComponent<SpriteRenderer>().sprite = Sprite("helmet_mining");
 
@@ -114,12 +121,91 @@ namespace DigDeep.EditorTools
             rig.attackLength = attack.length;
             rig.impactTime = spec.impactTime;
             rig.continuous = spec.continuous;
+            rig.sparks = spec.sparks;
             rig.toolHead = head;
             rig.toolHeadAlt = AssetDatabase.LoadAssetAtPath<Sprite>(Art + spec.tool + "_head_b.png");
+            if (spec.holdInFront)
+            {
+                // 몸(P_Body)에 붙은 점이라 숨쉬기·허리 굽히기를 따라 같이 움직인다. SPUM은 왼쪽(-x)을 본다
+                Transform body = Find(go.transform, "P_Body");
+                var hold = new GameObject("HoldPoint").transform;
+                hold.SetParent(body, false);
+                hold.localPosition = spec.holdAt;
+                Transform armR = Find(go.transform, "P_RArm"), armL = Find(go.transform, "P_LArm");
+                rig.holdPoint = hold;
+                rig.tool = handle.transform;
+                rig.shoulderPads = new[] { Find(armR, "P_Shoulder"), Find(armL, "P_Shoulder") };
+                rig.hands = new[] { Find(armR, "P_Weapon"), Find(armL, "P_Weapon") };
+                rig.arms = new[] { armR, armL };
+                if (spec.posed)
+                {
+                    // 삽: 앞쪽 손(왼손)이 자루 위쪽을, 뒷손(오른손)이 그 아래를 잡는다. 값은 자세 에셋에서 매 프레임 읽는다
+                    MinerPose pose = LoadOrCreatePose(spec.id);
+                    rig.pose = pose;
+                    rig.backGripPoint = GripPoint(handle.transform, "BackGrip", pose.backGrip);
+                    rig.frontGripPoint = GripPoint(handle.transform, "FrontGrip", pose.frontGrip);
+                    rig.handTargets = new[] { rig.backGripPoint, rig.frontGripPoint };
+                    rig.leanBody = body;
+                    rig.attackLength = pose.attackLength;
+                    rig.impactTime = pose.impactTime;
+                    hold.localPosition = pose.holdOffset;
+                }
+                else
+                {
+                    // 드릴: 쥔 팔(오른팔)은 손잡이 아래쪽, 앞쪽 팔(왼팔)은 그 위를 잡는다
+                    var upper = new GameObject("HoldUpper").transform;
+                    upper.SetParent(hold, false);
+                    upper.localPosition = new Vector3(0f, UpperHandGap, 0f);
+                    rig.handTargets = new[] { hold, upper };
+                }
+                // 몸 뒤(원래 순서)에 두면 다리 사이에 묻혀 보이므로 몸(0~2) 앞에 그린다. 앞쪽 팔(20~)보다는 뒤.
+                // 삽은 길어서 얼굴 앞을 지나가므로 머리(5~7)보다도 뒤에 그린다
+                bool longTool = spec.posed;
+                handle.sortingOrder = longTool ? 3 : 15;
+                head.sortingOrder = longTool ? 4 : 16;
+                // 뒷팔도 몸 앞으로 꺼내 손이 보이게 한다
+                BringArmForward(armR, handle, head);
+            }
+            if (spec.leanAngle != 0f)
+            {
+                rig.leanBody = Find(go.transform, "P_Body");
+                rig.leanAngle = spec.leanAngle;
+            }
 
             var prefab = PrefabUtility.SaveAsPrefabAsset(go, PrefabPath(kind));
             Object.DestroyImmediate(go);
             return prefab;
+        }
+
+        /// 자세 에셋은 없을 때만 기본값으로 만든다. 인스펙터에서 맞춘 값이 프리팹을 다시 만들어도 남게 하기 위해서다
+        static MinerPose LoadOrCreatePose(string id)
+        {
+            string path = $"{PoseFolder}/MinerPose_{id}.asset";
+            var pose = AssetDatabase.LoadAssetAtPath<MinerPose>(path);
+            if (pose != null) return pose;
+            EnsureFolder(PoseFolder);
+            pose = ScriptableObject.CreateInstance<MinerPose>();
+            AssetDatabase.CreateAsset(pose, path);
+            AssetDatabase.SaveAssets();
+            return pose;
+        }
+
+        static Transform GripPoint(Transform tool, string name, float along)
+        {
+            var t = new GameObject(name).transform;
+            t.SetParent(tool, false);
+            t.localPosition = new Vector3(0f, along, 0f);
+            return t;
+        }
+
+        /// 뒤쪽 팔(몸 뒤에 그려짐)을 몸 앞으로 꺼낸다. 어깨 보호대는 몸 뒤에 그대로 둔다.
+        /// -20 → 17, -19 → 18: 몸(0~7)과 드릴(15·16) 위, 앞쪽 팔(20~) 아래
+        static void BringArmForward(Transform arm, SpriteRenderer handle, SpriteRenderer head)
+        {
+            Transform pad = Find(arm, "P_Shoulder");
+            foreach (var sr in arm.GetComponentsInChildren<SpriteRenderer>(true))
+                if (sr != handle && sr != head && !sr.transform.IsChildOf(pad) && sr.sortingOrder < 0)
+                    sr.sortingOrder += 37;
         }
 
         /// Idle / Move / Attack 세 상태만 있는 컨트롤러. 전환은 MinerView가 Play로 직접 한다.
