@@ -85,6 +85,7 @@ namespace DigDeep.EditorTools
             var miners = new GameObject("Miners").AddComponent<MinerView>();
             var hits = new GameObject("HitFeedback").AddComponent<HitFeedback>();
             Set(miners, "game", game); Set(miners, "font", _font);
+            SetArray(miners, "minerPrefabs", MinerPrefabBuilder.LoadOrBuildAll());
             Set(hits, "game", game); Set(hits, "font", _font);
             var rings = new GameObject("BlastRings").AddComponent<BlastRingView>();
             Set(rings, "game", game);
