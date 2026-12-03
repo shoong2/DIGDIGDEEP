@@ -56,14 +56,14 @@ namespace DigDeep
 
             int gain = _session.RebirthGain;
             int unlock = _session.Config.RebirthUnlockDepth;
-            maxDepthText.text = $"이번 회차 최고 깊이 <b>{s.maxDepth}m</b>";
-            gainText.text = $"지금 환생하면 환생석 <b>{gain}</b>개";
+            maxDepthText.text = $"이번 회차 최고 깊이 {s.maxDepth}m";
+            gainText.text = "+" + gain;
 
             rebirthButton.interactable = gain > 0;
             if (gain <= 0)
-                buttonText.text = $"첫 암반 돌파까지 {Mathf.Max(0, unlock - s.maxDepth)}m";
+                buttonText.text = $"{unlock}m부터\n<size=80%>{Mathf.Max(0, unlock - s.maxDepth)}m 남음</size>";
             else
-                buttonText.text = armed ? "한 번 더 누르면 환생" : "환생하기 (지상으로)";
+                buttonText.text = armed ? "한 번 더\n누르면 환생" : "환생하기";
         }
     }
 }

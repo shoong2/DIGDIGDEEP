@@ -9,7 +9,7 @@ namespace DigDeep
     /// <summary>도구 칸 하나 (장착 칸 또는 인벤토리 칸). 그리기만 하고, 누르면 버튼 이벤트만 보낸다.</summary>
     public class ToolSlotView : MonoBehaviour
     {
-        static readonly Color EmptyColor = new Color32(0xEF, 0xE6, 0xD3, 255);
+        static readonly Color EmptyColor = new Color32(0xE2, 0xD2, 0xAE, 255);
         static readonly Color SelectedColor = new Color32(0xFF, 0x7A, 0x1F, 255);
         static readonly Color CanMergeColor = new Color32(0xFF, 0xD2, 0x5A, 255);
         const float SelectedScale = 1.06f;

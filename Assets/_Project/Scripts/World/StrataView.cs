@@ -11,7 +11,7 @@ namespace DigDeep
     /// </summary>
     public class StrataView : MonoBehaviour
     {
-        const int RowsBelow = 14;
+        public const int RowsBelow = 14;
         const int DarkenFrom = 6;          // 현재 행보다 이만큼 아래부터 어두워진다
         const float DarkenPerRow = 0.1f;
         const float DarkenMax = 0.6f;

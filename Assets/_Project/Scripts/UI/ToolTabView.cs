@@ -14,7 +14,7 @@ namespace DigDeep
     /// </summary>
     public class ToolTabView : MonoBehaviour
     {
-        const string IdleHint = "같은 등급 도구 두 개를 차례로 탭하면 합성돼요. 도구를 고른 뒤 위 광부 칸을 탭하면 장착(교체)돼요. 장착한 수만큼 광부가 같이 파요.";
+        const string IdleHint = "같은 등급 두 개를 차례로 탭하면 합성, 도구를 고른 뒤 광부 칸을 탭하면 장착돼요.";
 
         [SerializeField] GameController game;
         [SerializeField] ToolSlotView[] equipSlots;
@@ -48,8 +48,8 @@ namespace DigDeep
             pullFiveButton.onClick.AddListener(() => Pull(5));
 
             int cost = _session.Config.gachaCost;
-            pullOneText.text = $"도구 뽑기 1회 · {cost}";
-            pullFiveText.text = $"5회 · {cost * 5}";
+            pullOneText.text = $"뽑기 1회\n<size=130%>{cost}</size>";
+            pullFiveText.text = $"뽑기 5회\n<size=130%>{cost * 5}</size>";
         }
 
         void OnEnable()
@@ -138,8 +138,7 @@ namespace DigDeep
         {
             ToolData t = ToolOf(slot);
             string dmg = NumberFormat.Short(Formulas.ToolBaseDamage(_session.Config, slot, t));
-            return $"{Grades.Name(slot.grade)}등급 {t.displayName}: {t.description} · 채굴력 {dmg} · 초당 {t.rate:0.#}회. " +
-                   "같은 등급을 탭하면 합성, 위 광부 칸을 탭하면 장착.";
+            return $"{Grades.Name(slot.grade)}등급 {t.displayName} · 채굴력 {dmg} · 초당 {t.rate:0.#}회\n<size=85%>{t.description}</size>";
         }
     }
 }

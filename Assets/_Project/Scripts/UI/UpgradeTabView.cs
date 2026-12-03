@@ -19,11 +19,9 @@ namespace DigDeep
         [NonSerialized] public int shownPerm = -1;    // 영구 강화가 오르면 배율 표시도 바뀐다
     }
 
-    /// <summary>강화 탭: 파워/속도/수익 카드 3개와 테스트용 자동 강화 토글.</summary>
+    /// <summary>화면 아래 강화 카드 3개(파워/속도/수익, 카드 자체가 버튼)와 테스트용 자동 강화 토글.</summary>
     public class UpgradeTabView : MonoBehaviour
     {
-        static readonly string[] Descriptions = { "채굴력", "휘두르기", "골드 획득" };
-
         [SerializeField] GameController game;
         [SerializeField] UpgradeCard[] cards;
         [SerializeField] Toggle autoToggle;
@@ -62,10 +60,10 @@ namespace DigDeep
                 {
                     card.shownLevel = level;
                     card.shownPerm = perm;
-                    card.levelText.text = $"{Descriptions[(int)card.kind]} · Lv {level}{(maxed ? " (MAX)" : "")}";
+                    card.levelText.text = maxed ? "MAX" : "Lv." + level;
                     double m = Formulas.Multiplier(cfg, s, card.kind);
                     card.valueText.text = "×" + (m < 1000 ? m.ToString("0.00") : NumberFormat.Short(m));
-                    card.buttonText.text = maxed ? "MAX" : "G " + NumberFormat.Short(UpgradeSystem.Cost(cfg, s, card.kind));
+                    card.buttonText.text = maxed ? "-" : NumberFormat.Short(UpgradeSystem.Cost(cfg, s, card.kind));
                 }
                 if (state != card.shownState)
                 {
