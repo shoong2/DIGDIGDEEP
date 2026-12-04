@@ -145,10 +145,9 @@ namespace DigDeep.EditorTools
             var remain = Text(hud, "Remain", "", 28, Color.white, TextAlignmentOptions.Center, outlined: true);
             Anchor(remain, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-220, -310), new Vector2(220, -270));
 
-            // 오른쪽: 재화 알약 3개
+            // 오른쪽: 재화 알약 2개 (환생석은 환생 시트 안에서만 보인다)
             var cash = CurrencyPill(hud, "Gold", "icon_gold", 0, out RectTransform goldIcon);
             var gem = CurrencyPill(hud, "Gem", "icon_gem", 1, out _);
-            var stone = CurrencyPill(hud, "Stone", "icon_stone", 2, out _);
 
             Set(view, "depthText", depth);
             Set(view, "layerText", layer);
@@ -159,7 +158,6 @@ namespace DigDeep.EditorTools
             Set(view, "marker", marker);
             Set(view, "cashText", cash);
             Set(view, "gemText", gem);
-            Set(view, "stoneText", stone);
             Set(view, "speedButton", speedBtn);
             Set(view, "speedText", speedText);
             return goldIcon;
@@ -240,9 +238,9 @@ namespace DigDeep.EditorTools
         {
             var rt = SideTabRect(safe, name, index, left);
             var img = rt.gameObject.AddComponent<Image>();
-            img.sprite = UiArtBuilder.Load(UiArtBuilder.Box);
+            img.sprite = UiArtBuilder.Frame(UiArtBuilder.Box, tint: true);
             img.type = UnityEngine.UI.Image.Type.Sliced;
-            img.pixelsPerUnitMultiplier = 1.2f;
+            img.pixelsPerUnitMultiplier = 1.2f / UiArtBuilder.PixelSize;
             var b = MakeButton(rt, color, new Color(color.r * 0.85f, color.g * 0.85f, color.b * 0.85f, 1f));
             SideTabContent(rt, label, icon, left);
             return b;
@@ -416,7 +414,7 @@ namespace DigDeep.EditorTools
         /// 도구 칸 하나: 등급(크게, 왼쪽 위) + 이름(아래). 장착 칸은 "광부 n" 꼬리표와 "빈 칸" 글씨가 붙는다.
         static ToolSlotView Slot(RectTransform parent, string name, bool equip, string tag)
         {
-            var rt = Img(parent, name, equip ? UiArtBuilder.Box : UiArtBuilder.Flat, Color.white, equip ? 1f : 1.3f);
+            var rt = Img(parent, name, equip ? UiArtBuilder.Box : UiArtBuilder.Flat, Color.white, equip ? 1f : 1.3f, tintable: true);
             var img = rt.GetComponent<Image>();
             img.raycastTarget = true;
             var button = rt.gameObject.AddComponent<Button>();
@@ -455,6 +453,13 @@ namespace DigDeep.EditorTools
             const float Pad = 40, Top = -80, CardH = 260;
             var view = sheet.gameObject.AddComponent<RebirthTabView>();
             Set(view, "game", game);
+
+            // 시트 머리(나무 띠) 왼쪽: 가진 환생석
+            var ownedIcon = Icon(sheet, "OwnedIcon", "icon_stone", 52);
+            Anchor(ownedIcon, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(Pad, -64), new Vector2(Pad + 52, -12));
+            var owned = Text(sheet, "Owned", "", 34, Color.white, TextAlignmentOptions.Left, outlined: true);
+            Anchor(owned, new Vector2(0f, 1f), new Vector2(0.6f, 1f), new Vector2(Pad + 64, -66), new Vector2(0, -10));
+            Set(view, "ownedText", owned);
 
             // 환생 줄: 환생석 아이콘, 최고 깊이, 얻을 환생석, 환생 버튼
             var card = Img(sheet, "RebirthCard", UiArtBuilder.Box, Lilac, 1f);
@@ -613,21 +618,34 @@ namespace DigDeep.EditorTools
         }
 
         /// Art/UI의 틀 그림을 9-slice로. ppuMultiplier가 클수록 모서리·외곽선이 얇아진다 (작은 알약용)
-        static RectTransform Img(Transform parent, string name, string sprite, Color color, float ppuMultiplier)
+        /// 틀은 픽셀 나무 그림(UiArtBuilder.Frame). 크림·흰색 계열(neutral)은 나무 색 그대로 쓰고, 그 밖의 색은
+        /// 흑백 나무 그림을 그 색으로 물들인다. tintable = 실행 중 색이 바뀌는 곳(등급 칸, 눈금 노드)이라 항상 물들인다.
+        /// ppuMultiplier는 예전 128px 그림 기준 값이라 그림 1픽셀 = PixelSize가 되게 나눠 쓴다
+        static RectTransform Img(Transform parent, string name, string sprite, Color color, float ppuMultiplier, bool tintable = false)
         {
             var rt = Rect(parent, name, Vector2.zero, Vector2.one);
             var img = rt.gameObject.AddComponent<Image>();
-            img.sprite = UiArtBuilder.Load(sprite);
+            bool wood = !tintable && sprite != UiArtBuilder.Circle && IsNeutral(color);
+            img.sprite = UiArtBuilder.Frame(sprite, tint: !wood);
             img.type = img.sprite.border == Vector4.zero ? UnityEngine.UI.Image.Type.Simple : UnityEngine.UI.Image.Type.Sliced;
-            img.pixelsPerUnitMultiplier = ppuMultiplier;
-            img.color = color;
+            img.pixelsPerUnitMultiplier = sprite == UiArtBuilder.Stripe ? ppuMultiplier : ppuMultiplier / UiArtBuilder.PixelSize;
+            img.color = wood ? new Color(1f, 1f, 1f, color.a) : color;
             img.raycastTarget = false;
             return rt;
+        }
+
+        /// 크림·흰색처럼 채도가 낮고 밝은 색: 나무 색 그대로 둔다
+        static bool IsNeutral(Color c)
+        {
+            Color.RGBToHSV(c, out _, out float s, out float v);
+            return s < 0.3f && v > 0.7f;
         }
 
         /// 색이 든 아이콘 (물들이지 않는다). 크기는 부모 가운데 기준 정사각형 - 위치는 부르는 쪽에서 다시 잡는다
         static RectTransform Icon(Transform parent, string name, string icon, float size)
         {
+            // 16px 픽셀 아이콘은 정수 배로만 늘려야 픽셀 크기가 고르다
+            if (UiArtBuilder.IsPixelIcon(icon)) size = Mathf.Max(16f, Mathf.Round(size / 16f) * 16f);
             var rt = Rect(parent, name, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-size / 2, -size / 2), new Vector2(size / 2, size / 2));
             var img = rt.gameObject.AddComponent<Image>();
             img.sprite = UiArtBuilder.Load(icon);

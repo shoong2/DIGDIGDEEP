@@ -23,6 +23,8 @@ namespace DigDeep
         [SerializeField] float fadeStart   = 0.7f;    // 수명의 이 지점부터 사라진다
 
         public bool Finished { get; private set; } = true;
+        /// Play할 때마다 1씩 오른다. 풀에서 다른 칸에 다시 쓰였는지 가려낼 때 쓴다
+        public int Serial { get; private set; }
 
         TextMeshPro _text;
         float       _t;
@@ -47,8 +49,17 @@ namespace DigDeep
             _vel = new Vector3(Random.Range(-drift, drift), riseSpeed, 0f);
             _t   = 0f;
 
+            Serial++;
             Finished = false;
             gameObject.SetActive(true);
+        }
+
+        /// 같은 칸을 또 쳤을 때: 새 숫자를 겹쳐 띄우지 않고 이 숫자를 바꿔 다시 튀긴다
+        public void Bump(string label)
+        {
+            _text.text = label;
+            transform.localScale = Vector3.one * (_restScale * popScale);
+            _t = Mathf.Min(_t, 0.2f);
         }
 
         public void Despawn()

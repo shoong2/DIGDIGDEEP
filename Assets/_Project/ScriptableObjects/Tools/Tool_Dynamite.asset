@@ -18,3 +18,5 @@ MonoBehaviour:
   damageMultiplier: 1.1
   pattern: 3
   bossMultiplier: 2.2
+  iconHandle: {fileID: 21300000, guid: a7806af4b9efd67469bb0ee905f4f5a6, type: 3}
+  iconHead: {fileID: 21300000, guid: a79f10961a893d442b45c0862a12f6b2, type: 3}

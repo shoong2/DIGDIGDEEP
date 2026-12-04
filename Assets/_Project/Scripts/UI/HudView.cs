@@ -49,12 +49,11 @@ namespace DigDeep
         [SerializeField] RectTransform marker;
         [SerializeField] TMP_Text cashText;
         [SerializeField] TMP_Text gemText;
-        [SerializeField] TMP_Text stoneText;
         [SerializeField] Button speedButton;
         [SerializeField] TMP_Text speedText;
 
         GameSession _session;
-        int _depth = -1, _gems = -1, _stones = -1, _speed = -1, _segment = -1;
+        int _depth = -1, _gems = -1, _speed = -1, _segment = -1;
         double _cash = -1;
         float _shownRatio = -1f, _targetRatio;
 
@@ -83,7 +82,6 @@ namespace DigDeep
 
             if (s.cash != _cash) { _cash = s.cash; cashText.text = NumberFormat.Short(_cash); }
             if (s.gems != _gems) { _gems = s.gems; gemText.text = NumberFormat.Short(_gems); }
-            if (s.rebirthStones != _stones) { _stones = s.rebirthStones; stoneText.text = NumberFormat.Short(_stones); }
             if (game.Speed != _speed) { _speed = game.Speed; speedText.text = "×" + _speed; }
         }
 

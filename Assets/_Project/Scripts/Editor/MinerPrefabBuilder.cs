@@ -23,9 +23,9 @@ namespace DigDeep.EditorTools
         const string SwingClip = Clips + "Legacy/0_Unit/1_Animation/02_Attack/00_MeleeAttack/0_Attack_Normal.anim";
 
         public const string ToolHeadName = "ToolHead";
-        const float UpperHandGap = 0.08f;   // 드릴 손잡이에서 두 손 사이 간격 (P_Body 기준)
         const string PoseFolder = "Assets/_Project/ScriptableObjects";
         static readonly Vector3 BellyHold = new Vector3(-0.02f, -0.11f, 0f);   // P_Body 기준: 배꼽 앞 (드릴)
+        const float UpperHandGap = 0.08f;   // 드릴 손잡이에서 두 손 사이 간격 (P_Body 기준)
 
         class Spec
         {
@@ -38,6 +38,8 @@ namespace DigDeep.EditorTools
             public Vector3 holdAt = BellyHold;   // 쥐는 점 (P_Body 기준)
             public bool posed;          // 자세 에셋(MinerPose_{id})으로 두 손이 자루를 잡고 코드로 움직인다 (삽). 쥐는 점·기울기·허리·공격 경로·타격 시점은 에셋 값
             public float leanAngle;     // 허리를 앞으로 굽히는 각도 (자세 에셋이 없는 도구)
+            public float toolScale = 1f; // 손에 든 도구 크기 배율
+            public bool thrown;         // 다이너마이트: 휘두르다 손을 떠나 날아가 떨어지는 순간 터진다 (ToolThrow)
         }
 
         // ToolPatternKind 순서와 같아야 한다
@@ -46,7 +48,7 @@ namespace DigDeep.EditorTools
             new Spec { id = "Pickaxe",  unit = "SPUM_20240911215638389", tool = "pickaxe",  attackClip = AxeClip,    tilt = 30f,  impactTime = 0.46f, sparks = true },
             new Spec { id = "Shovel",   unit = "SPUM_20240911215639493", tool = "shovel",   attackClip = IdleClip,   tilt = 0f,   impactTime = 0f, holdInFront = true, posed = true },
             new Spec { id = "Drill",    unit = "SPUM_20240911215639580", tool = "drill",    attackClip = IdleClip,   tilt = 110f, impactTime = 0f, continuous = true, holdInFront = true },
-            new Spec { id = "Dynamite", unit = "SPUM_20240911215639748", tool = "dynamite", attackClip = SwingClip,  tilt = 0f,   impactTime = 0.25f },
+            new Spec { id = "Dynamite", unit = "SPUM_20240911215639748", tool = "dynamite", attackClip = SwingClip,  tilt = 0f,   impactTime = 0.25f, thrown = true, toolScale = 0.75f },
         };
 
         public static string PrefabPath(int kind) => $"{PrefabFolder}/Miner_{Specs[kind].id}.prefab";
@@ -101,10 +103,12 @@ namespace DigDeep.EditorTools
             foreach (var name in new[] { "L_Shield", "R_Shield", "L_Weapon", "R_Weapon", "7_Hair", "12_Helmet2" }) ClearSprite(go, name);
             Find(go.transform, "P_Back").gameObject.SetActive(false);   // 망토
             Find(go.transform, "11_Helmet1").GetComponent<SpriteRenderer>().sprite = Sprite("helmet_mining");
+            Dress(go);   // 도구가 달라도 같은 광부 작업복 (곡괭이 광부 SPUM 캐릭터의 옷)
 
             SpriteRenderer handle = Find(go.transform, "R_Weapon").GetComponent<SpriteRenderer>();
             handle.sprite = Sprite(spec.tool + "_handle");
             handle.transform.localRotation = Quaternion.Euler(0f, 0f, spec.tilt);
+            handle.transform.localScale = Vector3.one * spec.toolScale;
             var headGo = new GameObject(ToolHeadName);
             headGo.transform.SetParent(handle.transform, false);
             var head = headGo.AddComponent<SpriteRenderer>();
@@ -157,6 +161,8 @@ namespace DigDeep.EditorTools
                     upper.SetParent(hold, false);
                     upper.localPosition = new Vector3(0f, UpperHandGap, 0f);
                     rig.handTargets = new[] { hold, upper };
+                    // 손 위치·팔 각도 미세 조정. 플레이 중 이 에셋을 인스펙터에서 고치면 바로 보이고 값이 남는다
+                    rig.handTweak = LoadOrCreate<MinerHands>(PoseFolder + "/MinerHands_" + spec.id + ".asset");
                 }
                 // 몸 뒤(원래 순서)에 두면 다리 사이에 묻혀 보이므로 몸(0~2) 앞에 그린다. 앞쪽 팔(20~)보다는 뒤.
                 // 삽은 길어서 얼굴 앞을 지나가므로 머리(5~7)보다도 뒤에 그린다
@@ -170,6 +176,15 @@ namespace DigDeep.EditorTools
             {
                 rig.leanBody = Find(go.transform, "P_Body");
                 rig.leanAngle = spec.leanAngle;
+            }
+
+            if (spec.thrown)
+            {
+                // 타격 순간 = 떨어지는 순간. 클립(0.42초)보다 길어지면 클립은 마지막 자세에 머문다
+                var toss = go.AddComponent<ToolThrow>();
+                toss.releaseTime = spec.impactTime * 0.8f;
+                rig.impactTime = toss.releaseTime + toss.flightTime;
+                rig.attackLength = Mathf.Max(attack.length, rig.impactTime + 0.1f);
             }
 
             var prefab = PrefabUtility.SaveAsPrefabAsset(go, PrefabPath(kind));
@@ -188,6 +203,45 @@ namespace DigDeep.EditorTools
             AssetDatabase.CreateAsset(pose, path);
             AssetDatabase.SaveAssets();
             return pose;
+        }
+
+        static T LoadOrCreate<T>(string path) where T : ScriptableObject
+        {
+            var a = AssetDatabase.LoadAssetAtPath<T>(path);
+            if (a != null) return a;
+            EnsureFolder(PoseFolder);
+            a = ScriptableObject.CreateInstance<T>();
+            AssetDatabase.CreateAsset(a, path);
+            AssetDatabase.SaveAssets();
+            return a;
+        }
+
+        // 광부 작업복: 곡괭이 광부(SPUM_20240911215638389)가 입은 옷. 부위 이름 → (그림 파일, 그 안의 조각 이름)
+        const string LegacySprites = "Assets/SPUM/Resources/Addons/Legacy/0_Unit/0_Sprite/";
+        static readonly (string part, string file, string piece)[] Outfit =
+        {
+            ("ClothBody",      "2_Cloth/Cloth_3.png", "Body"),
+            ("21_LCArm",       "2_Cloth/Cloth_3.png", "Left"),    // 소매
+            ("-19_RCArm",      "2_Cloth/Cloth_3.png", "Right"),
+            ("BodyArmor",      "5_Armor/Armor_2.png", "Body"),
+            ("25_L_Shoulder",  "5_Armor/Armor_2.png", "Left"),    // 어깨 보호대
+            ("-15_R_Shoulder", "5_Armor/Armor_2.png", "Right"),
+            ("_2L_Cloth",      "3_Pant/Foot_2.png",   "Left"),    // 바지
+            ("_11R_Cloth",     "3_Pant/Foot_2.png",   "Right"),
+        };
+
+        static void Dress(GameObject go)
+        {
+            foreach (var (part, file, piece) in Outfit)
+            {
+                Sprite sprite = null;
+                foreach (var o in AssetDatabase.LoadAllAssetsAtPath(LegacySprites + file))
+                    if (o is Sprite sp && sp.name == piece) sprite = sp;
+                if (sprite == null) throw new System.Exception($"광부 옷 그림을 찾지 못했습니다: {file} / {piece}");
+                var sr = Find(go.transform, part).GetComponent<SpriteRenderer>();
+                sr.sprite = sprite;
+                sr.color = Color.white;
+            }
         }
 
         static Transform GripPoint(Transform tool, string name, float along)

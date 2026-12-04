@@ -30,7 +30,7 @@ namespace DigDeep
         {
             BalanceConfig cfg = _session.Config;
             if (cfg.IsBedrockRow(depth)) banner.Show(depth + "m 암반 등장");
-            else if (depth % cfg.layerInterval == 0) banner.Show(cfg.LayerAt(depth).name + " 진입");
+            else if (cfg.IsLayerStart(depth)) banner.Show(cfg.LayerAt(depth).name + " 진입");
             else if (DepthMarks.IsMark(cfg, depth)) banner.Show(depth + "m 돌파!");
         }
 

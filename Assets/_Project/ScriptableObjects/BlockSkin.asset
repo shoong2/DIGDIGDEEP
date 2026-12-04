@@ -13,18 +13,18 @@ MonoBehaviour:
   m_Name: BlockSkin
   m_EditorClassIdentifier: DigDeep.Runtime::DigDeep.BlockSkin
   layers:
-  - sprite: {fileID: 21300000, guid: 26eea90f6ded6d446aa2c532a5083aad, type: 3}
+  - sprite: {fileID: 21300000, guid: 8279ac439e496864eb3005e03df27867, type: 3}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  - sprite: {fileID: 21300000, guid: 37a2af97bdacf8042bdb434ffa93b8fe, type: 3}
     tint: {r: 1, g: 1, b: 1, a: 1}
   - sprite: {fileID: 21300000, guid: b3c2061ff3b0d9e4a873198b9c91b1c9, type: 3}
     tint: {r: 1, g: 1, b: 1, a: 1}
-  - sprite: {fileID: 21300000, guid: bcd45f1532743cb45bae28cc443d875a, type: 3}
-    tint: {r: 0.88, g: 0.84, b: 0.76, a: 1}
-  - sprite: {fileID: 21300000, guid: b3c2061ff3b0d9e4a873198b9c91b1c9, type: 3}
-    tint: {r: 0.62, g: 0.58, b: 0.68, a: 1}
-  - sprite: {fileID: 21300000, guid: b3c2061ff3b0d9e4a873198b9c91b1c9, type: 3}
-    tint: {r: 0.95, g: 0.55, b: 0.45, a: 1}
-  - sprite: {fileID: 21300000, guid: b3c2061ff3b0d9e4a873198b9c91b1c9, type: 3}
-    tint: {r: 0.7, g: 0.8, b: 1, a: 1}
+  - sprite: {fileID: 21300000, guid: 9736af7c524977c4c94c274f72b0cfbc, type: 3}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  - sprite: {fileID: 21300000, guid: 786c1a140db633d489792902c498a194, type: 3}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  - sprite: {fileID: 21300000, guid: c4a530e7103547f458870285cd2aa9d5, type: 3}
+    tint: {r: 1, g: 1, b: 1, a: 1}
   ores:
   - {fileID: 0}
   - {fileID: 21300000, guid: 1a7427edeaadefa4089f45ee2cd79810, type: 3}

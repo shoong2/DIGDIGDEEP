@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a03e5c715dbefaf469bfbd117634cada, type: 3}
+  m_Name: MinerHands_Drill
+  m_EditorClassIdentifier: DigDeep.Runtime::DigDeep.MinerHands
+  backOffset: {x: 0.1, y: 0}
+  backAngle: 50
+  backShoulderOffset: {x: 0, y: -1}
+  backShoulderAngle: 0
+  frontOffset: {x: -0.3, y: 0}
+  frontAngle: 0
+  frontShoulderOffset: {x: 0, y: 0.05}
+  frontShoulderAngle: 90
+  maxStretch: 0
