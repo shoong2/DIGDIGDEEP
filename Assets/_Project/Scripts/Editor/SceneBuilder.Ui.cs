@@ -300,7 +300,7 @@ namespace DigDeep.EditorTools
 
             string[] titles = { "파워", "속도", "수익" };
             string[] icons = { "icon_power", "icon_swing", "icon_money" };
-            const float Margin = 24, Gap = 18, Bottom = 16, CardH = 220;
+            const float Margin = 24, Gap = 18, Bottom = 16, CardH = 264;   // 제목이 카드 안에 들어가 카드가 줄 높이를 거의 다 쓴다
             var so = new SerializedObject(view);
             var cards = so.FindProperty("cards");
             cards.arraySize = 3;
@@ -310,15 +310,15 @@ namespace DigDeep.EditorTools
                 // 균등 3칸
                 float w = (Reference.x - Margin * 2 - Gap * 2) / 3f;
                 float x = Margin + i * (w + Gap);
-                var title = Text(row, "Title_" + titles[i], titles[i], 36, Color.white, TextAlignmentOptions.Center, outlined: true);
-                Anchor(title, Vector2.zero, Vector2.zero, new Vector2(x, Bottom + CardH + 4), new Vector2(x + w, Bottom + CardH + 52));
-
                 var card = Img(row, "Card_" + titles[i], UiArtBuilder.Box, Green, 1f);
                 Anchor(card, Vector2.zero, Vector2.zero, new Vector2(x, Bottom), new Vector2(x + w, Bottom + CardH));
                 var button = MakeButton(card, Green, GreenDark);
 
                 var ic = Icon(card, "Icon", icons[i], 76);
                 Anchor(ic, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(-14, -58), new Vector2(62, 18));
+                // 제목: 카드 윗줄 가운데 (왼쪽 아이콘, 오른쪽 레벨 사이)
+                var title = Text(card, "Title", titles[i], 38, Color.white, TextAlignmentOptions.Center, outlined: true);
+                Anchor(title, new Vector2(0f, 1f), Vector2.one, new Vector2(60, -60), new Vector2(-60, -12));
                 var level = Text(card, "Level", "", 30, Color.white, TextAlignmentOptions.TopRight, outlined: true);
                 Anchor(level, new Vector2(0f, 1f), Vector2.one, new Vector2(60, -58), new Vector2(-20, -14));
                 var value = Text(card, "Value", "", 58, Color.white, TextAlignmentOptions.Center, outlined: true);
@@ -571,16 +571,17 @@ namespace DigDeep.EditorTools
                 var value = Text(row, "Value", "", 52, Color.white, TextAlignmentOptions.Left, outlined: true);
                 Anchor(value, new Vector2(0f, 0f), new Vector2(1f, 0.5f), new Vector2(160, 20), new Vector2(-300, 4));
 
+                // 줄 높이를 꽉 채우지 않게 위아래·오른쪽에 여백을 둔 버튼 (230×124)
                 var btn = Img(row, "Buy", UiArtBuilder.Box, Pink, 1f);
-                Anchor(btn, new Vector2(1f, 0f), Vector2.one, new Vector2(-280, 18), new Vector2(-22, -14));
+                Anchor(btn, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-266, -58), new Vector2(-36, 66));
                 var button = MakeButton(btn, Pink, PinkDark);
-                var label = Text(btn, "Label", "업그레이드", 30, Color.white, TextAlignmentOptions.Center, outlined: true);
-                Anchor(label, new Vector2(0f, 0.5f), Vector2.one, new Vector2(8, 0), new Vector2(-8, -8));
+                var label = Text(btn, "Label", "업그레이드", 28, Color.white, TextAlignmentOptions.Center, outlined: true);
+                Anchor(label, new Vector2(0f, 0.5f), Vector2.one, new Vector2(8, 2), new Vector2(-8, -6));
                 var price = Img(btn, "Price", UiArtBuilder.Inset, Hex(0x5A2747), 1.8f);
-                Anchor(price, Vector2.zero, new Vector2(1f, 0.5f), new Vector2(22, 26), new Vector2(-22, -4));
-                var pIcon = Icon(price, "Icon", "icon_stone", 48);
-                Anchor(pIcon, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(-8, -24), new Vector2(40, 24));
-                var priceText = Text(price, "Text", "", 30, Color.white, TextAlignmentOptions.Center, outlined: true);
+                Anchor(price, Vector2.zero, new Vector2(1f, 0.5f), new Vector2(20, 20), new Vector2(-20, -2));
+                var pIcon = Icon(price, "Icon", "icon_stone", 40);
+                Anchor(pIcon, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(-6, -20), new Vector2(34, 20));
+                var priceText = Text(price, "Text", "", 28, Color.white, TextAlignmentOptions.Center, outlined: true);
                 Anchor(priceText, Vector2.zero, Vector2.one, new Vector2(36, 0), new Vector2(-6, 0));
 
                 var e = cards.GetArrayElementAtIndex(i);
