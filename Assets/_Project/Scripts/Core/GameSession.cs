@@ -30,8 +30,16 @@ namespace DigDeep
         public event Action<int, int> OnBlast;
         /// 암반을 깼을 때 (깊이, 받은 보석)
         public event Action<int, int> OnBedrockBroken;
+        /// 블록을 깨서 골드를 받았을 때 (깬 타격, 받은 골드). 연출용
+        public event Action<BlockHit, double> OnGoldEarned;
         /// 환생했을 때 (받은 환생석). 화면은 지층을 처음부터 다시 그린다
         public event Action<int> OnRebirth;
+
+        /// 탭 가속 게이지 (0~1). 화면을 두드리면 차고, 멈추면 천천히 빠진다
+        public float TapHeat { get; private set; }
+        /// 지금 공격 속도에 곱해지는 탭 가속 배율 (1 = 가속 없음)
+        public float SpeedBoost => 1f + (Config.tapMaxBoost - 1f) * TapHeat;
+        float _tapHold;
 
         float _clearDelay;
         float _secondTimer;
@@ -58,6 +66,9 @@ namespace DigDeep
                 int guard = MaxDropPerTick;
                 while (guard-- > 0 && !Strata.GetRow(State.depth).Alive) Descend();
             }
+
+            if (_tapHold > 0f) _tapHold -= dt;
+            else if (TapHeat > 0f) TapHeat = Math.Max(0f, TapHeat - Config.tapHeatDecay * dt);
 
             Squad.Tick(dt);
 
@@ -130,6 +141,13 @@ namespace DigDeep
             return gain;
         }
 
+        /// 화면 탭: 가속 게이지를 채운다
+        public void Tap()
+        {
+            TapHeat = Math.Min(1f, TapHeat + Config.tapHeatPerTap);
+            _tapHold = Config.tapHoldTime;
+        }
+
         public void RaiseBlast(int depth, int col) => OnBlast?.Invoke(depth, col);
 
         /// 보석으로 도구를 count회 뽑는다. 얻은 개수를 돌려준다.
@@ -157,12 +175,16 @@ namespace DigDeep
                 }
                 double gold = baseGold * Formulas.MoneyMultiplier(Config, State);
                 State.cash += gold;
+                _lastGold = gold;
                 _earnedThisSecond += gold;
                 State.gems += gems;
                 if (hit.bedrock) OnBedrockBroken?.Invoke(depth, gems);
             }
 
             OnBlockHit?.Invoke(hit);
+            if (hit.destroyed) OnGoldEarned?.Invoke(hit, _lastGold);
         }
+
+        double _lastGold;
     }
 }

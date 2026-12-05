@@ -84,6 +84,7 @@ namespace DigDeep.EditorTools
             Set(coins, "game", game);
             Set(coins, "worldCamera", cam);
             Set(coins, "goldIcon", goldIcon);
+            Set(coins, "coinSprite", UiArtBuilder.Load("icon_gold"));
             BuildOfflinePopup(canvasRt, game);
             return field;
         }
@@ -132,8 +133,9 @@ namespace DigDeep.EditorTools
                 Anchor(label, new Vector2(r, 0f), new Vector2(r, 0f), new Vector2(-70, -58), new Vector2(70, -18));
                 nodeLabels[i] = label;
             }
-            var marker = Icon(track, "Marker", "icon_miner", 84);
+            var marker = Rect(track, "Marker", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f));
             Anchor(marker, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(-42, -42), new Vector2(42, 42));
+            PickaxeIcon(marker);
 
             // 가운데: 깊이, 지층, 남은 거리
             var depth = Text(hud, "Depth", "0m", 84, Color.white, TextAlignmentOptions.Center, outlined: true);
@@ -194,7 +196,7 @@ namespace DigDeep.EditorTools
 
         static (Button tool, Button rebirth) BuildSideButtons(RectTransform safe, out Toggle auto)
         {
-            var tool = SideTab(safe, "ToolButton", "도구", "icon_tool", Sky, 0, left: true);
+            var tool = SideTab(safe, "ToolButton", "도구", PickaxeIconName, Sky, 0, left: true);
             var rebirth = SideTab(safe, "RebirthButton", "환생", "icon_rebirth", Lilac, 1, left: true);
 
             // 자동 강화(테스트용): 오른쪽 탭. 켜지면 초록 덮개가 보인다
@@ -224,11 +226,52 @@ namespace DigDeep.EditorTools
             return rt;
         }
 
+        const string PickaxeIconName = "pickaxe";
+        static readonly Color PickaxeSilver = new Color32(0xD2, 0xD8, 0xE0, 255);
+        const float PickaxeIconScale = 2f;   // 그림 1픽셀 = 캔버스 2. 정수 배라 픽셀 크기가 고르다
+
+        /// 은색 곡괭이 아이콘 (광부가 드는 그림 그대로: 손잡이 + 은색으로 칠한 날, 오른쪽으로 45도).
+        /// parent의 가운데에 놓는다. 진행바의 광부 표시와 도구 버튼이 같이 쓴다
+        public static void PickaxeIcon(RectTransform parent)
+        {
+            for (int i = parent.childCount - 1; i >= 0; i--)
+                if (parent.GetChild(i).name.StartsWith("Pickaxe")) Object.DestroyImmediate(parent.GetChild(i).gameObject);
+            var old = parent.GetComponent<Image>();
+            if (old != null) old.enabled = false;   // 예전 아이콘 그림은 끈다
+
+            var holder = new GameObject("Pickaxe", typeof(RectTransform)).GetComponent<RectTransform>();
+            holder.SetParent(parent, false);
+            holder.anchorMin = holder.anchorMax = holder.pivot = new Vector2(0.5f, 0.5f);
+            holder.anchoredPosition = Vector2.zero;
+            holder.localRotation = Quaternion.Euler(0f, 0f, -45f);
+            foreach (var (part, color) in new[] { ("pickaxe_handle", Color.white), ("pickaxe_head", PickaxeSilver) })
+            {
+                var sprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Art/Miner/" + part + ".png");
+                var go = new GameObject(part, typeof(RectTransform), typeof(Image));
+                var rt = go.GetComponent<RectTransform>();
+                rt.SetParent(holder, false);
+                rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+                rt.sizeDelta = sprite.rect.size * PickaxeIconScale;
+                var img = go.GetComponent<Image>();
+                img.sprite = sprite;
+                img.color = color;
+                img.raycastTarget = false;
+            }
+            // 그림이 칸 위쪽으로 3픽셀 치우쳐 있어 45도 돌리면 오른쪽 위로 뜬다: 그만큼 되돌린다
+            holder.anchoredPosition = new Vector2(-2f, -2f);
+        }
+
         static void SideTabContent(RectTransform rt, string label, string icon, bool left)
         {
             // 보이는 부분(숨긴 40 제외)의 가운데
             float cx = left ? TabHidden / 2 : -TabHidden / 2;
-            var ic = Icon(rt, "Icon", icon, 72);
+            RectTransform ic;
+            if (icon == PickaxeIconName)
+            {
+                ic = Rect(rt, "Icon", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f));
+                PickaxeIcon(ic);
+            }
+            else ic = Icon(rt, "Icon", icon, 72);
             Anchor(ic, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(cx - 36, -94), new Vector2(cx + 36, -22));
             var t = Text(rt, "Label", label, 34, Color.white, TextAlignmentOptions.Center, outlined: true);
             Anchor(t, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(cx - 10, 18), new Vector2(cx + 10, 62));

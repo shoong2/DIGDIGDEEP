@@ -111,6 +111,13 @@ namespace DigDeep.EditorTools
             Set(markers, "game", game);
             Set(markers, "font", _font);
             RectTransform field = BuildUi(game, sound, cam);
+            // 탭 가속: 지층을 두드리면 잠깐 빨라진다 (게이지는 지층 아래쪽에 스스로 만든다)
+            var tap = field.gameObject.AddComponent<TapBoostView>();
+            Set(tap, "game", game);
+            Set(tap, "worldCamera", cam);
+            Set(tap, "field", field);
+            Set(tap, "font", _outlineFont);
+            Set(tap, "fontMaterial", _outline);
 
             Set(strata, "game", game);
             Set(strata, "worldCamera", cam);

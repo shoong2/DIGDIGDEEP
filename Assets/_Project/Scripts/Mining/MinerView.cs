@@ -1,4 +1,3 @@
-using TMPro;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -14,7 +13,6 @@ namespace DigDeep
     public class MinerView : MonoBehaviour
     {
         const float Scale = 1.4f;              // SPUM 캐릭터(약 0.66칸)를 한 칸 가까이로
-        const float LabelY = 1.05f;
         const int Order = 10;
         const float MoveEpsilon = 0.002f;      // 한 프레임에 이만큼 넘게 움직이면 걷는 중
         const float DrillShake = 0.018f;       // 드릴로 파는 동안 몸 떨림(칸)
@@ -25,7 +23,6 @@ namespace DigDeep
         static readonly int AttackState = Animator.StringToHash("Attack");
 
         [SerializeField] GameController game;
-        [SerializeField] TMP_FontAsset font;
         [Tooltip("ToolPatternKind 순서: 곡괭이, 삽, 드릴, 다이너마이트")]
         [SerializeField] GameObject[] minerPrefabs;
 
@@ -35,9 +32,8 @@ namespace DigDeep
             public MinerRig rig;
             public Animator anim;
             public Sprite headMain;
-            public TextMeshPro label;
             public int kind = -1;       // 지금 보이는 도구 종류 (바뀌면 캐릭터를 갈아 끼운다)
-            public int shownKey = -1;   // 등급·종류가 바뀔 때만 다시 칠한다
+            public int shownKey = -1;   // 등급·종류가 바뀔 때만 날을 다시 칠한다
             public float y, vy;         // 화면상 발 높이와 낙하 속도
             public bool placed;
             public float lastX, lastSwing;
@@ -75,18 +71,6 @@ namespace DigDeep
             f.root = new GameObject("Miner" + (index + 1)).transform;
             f.root.SetParent(transform, false);
 
-            var labelGo = new GameObject("Grade");
-            labelGo.transform.SetParent(f.root, false);
-            labelGo.transform.localPosition = new Vector3(0f, LabelY, 0f);
-            f.label = labelGo.AddComponent<TextMeshPro>();
-            if (font != null) f.label.font = font;
-            f.label.fontSize = 2f;
-            f.label.alignment = TextAlignmentOptions.Center;
-            f.label.color = Color.white;
-            f.label.outlineWidth = 0.2f;
-            f.label.outlineColor = new Color(0f, 0f, 0f, 0.6f);
-            f.label.rectTransform.sizeDelta = new Vector2(1f, 0.4f);
-            f.label.sortingOrder = Order + 6;
             return f;
         }
 
@@ -156,30 +140,31 @@ namespace DigDeep
                 if (moving) f.facing = dx < 0f ? 1 : -1;
                 f.body.localScale = new Vector3(Scale * f.facing, Scale, 1f);
 
-                float interval = Formulas.SwingInterval(_session.Config, state, tool);
+                float boost = _session.SpeedBoost;
+                float interval = Formulas.SwingInterval(_session.Config, state, tool) / boost;
                 if (f.rig.continuous) AnimateContinuous(f, m, moving, interval, dt);
-                else AnimateSwing(f, m, moving, interval, dt);
+                else AnimateSwing(f, m, moving, interval, m.cooldown / boost, dt);
 
                 int key = slot.grade * 16 + slot.typeIndex;
                 if (f.shownKey != key)
                 {
                     f.shownKey = key;
                     f.rig.toolHead.color = Grades.Color(slot.grade);
-                    f.label.text = Grades.Name(slot.grade);
                 }
             }
         }
 
         /// 곡괭이·삽·다이너마이트: 다음 타격에 맞춰 미리 휘두른다.
-        /// <param name="interval">게임 시간 기준 타격 간격(초)</param>
-        void AnimateSwing(Figure f, Miner m, bool moving, float interval, float dt)
+        /// <param name="interval">게임 시간 기준 타격 간격(초). 탭 가속이 반영된 값</param>
+        /// <param name="cooldown">다음 타격까지 남은 게임 시간(초). 탭 가속이 반영된 값</param>
+        void AnimateSwing(Figure f, Miner m, bool moving, float interval, float cooldown, float dt)
         {
             MinerRig rig = f.rig;
             int gameSpeed = Mathf.Max(1, game.Speed);
             // 실제 시간 기준 간격보다 휘두르기가 길면 그만큼 빨리 튼다
             float realInterval = interval / gameSpeed;
             float speed = Mathf.Max(1f, rig.impactTime / (realInterval * 0.85f));
-            float realCooldown = m.cooldown / gameSpeed;
+            float realCooldown = cooldown / gameSpeed;
 
             bool justHit = m.swing > f.lastSwing + 0.5f;
             f.lastSwing = m.swing;

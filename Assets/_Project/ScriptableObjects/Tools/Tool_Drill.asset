@@ -20,4 +20,4 @@ MonoBehaviour:
   bossMultiplier: 1.4
   iconHandle: {fileID: 21300000, guid: a51f7b1d91cdd96458298637cd06d824, type: 3}
   iconHead: {fileID: 21300000, guid: ae67cb7fc52ee1840a8919088af8af37, type: 3}
-  iconOffset: {x: 10, y: 0}
+  iconOffset: {x: 8, y: 0}

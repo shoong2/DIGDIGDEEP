@@ -122,6 +122,7 @@ namespace DigDeep.EditorTools
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
 
             var rig = go.AddComponent<MinerRig>();
+            rig.kind = (ToolPatternKind)kind;
             rig.attackLength = attack.length;
             rig.impactTime = spec.impactTime;
             rig.continuous = spec.continuous;

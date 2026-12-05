@@ -16,6 +16,13 @@ namespace DigDeep
 
         static readonly Color DamageColor = Color.white;
         static readonly Color GemColor = new Color32(0x7E, 0xE8, 0xFF, 255);
+        static readonly Color GoldColor = new Color32(0xFF, 0xD2, 0x3A, 255);
+
+        // 골드 숫자: 광부가 블록 바로 위에서 치므로 블록이 아니라 광부 머리 위에 띄운다 (데미지 숫자와 겹치지 않게)
+        const float GoldAboveRow = 1.25f;    // 줄 윗면에서 이만큼 위 (칸)
+        const float GoldScale = 1.6f;
+        const float GoldLife = 1.0f, GoldRise = 1.1f, GoldPop = 1.3f, GoldMaxRise = 0.8f;
+        const float GoldMergeWindow = 0.6f;  // 같은 칸에서 이 안에 또 받으면 숫자를 합친다
 
         [SerializeField] GameController game;
         [SerializeField] TMP_FontAsset font;
@@ -34,6 +41,9 @@ namespace DigDeep
 
         readonly Dictionary<int, CellPopup> _byCell = new Dictionary<int, CellPopup>(64);
         SimplePool<DamagePopup> _pool;
+        SimplePool<DamagePopup> _goldPool;
+        readonly List<DamagePopup> _goldLive = new List<DamagePopup>(16);
+        readonly Dictionary<int, CellPopup> _goldByCol = new Dictionary<int, CellPopup>(16);
         readonly List<DamagePopup> _live = new List<DamagePopup>(MaxLive);
         GameSession _session;
 
@@ -41,12 +51,19 @@ namespace DigDeep
         {
             _session = game.Session;
             _pool = new SimplePool<DamagePopup>(CreateTemplate(), transform, 24);
+            DamagePopup gold = CreateTemplate();
+            gold.Configure(GoldLife, GoldRise, GoldPop, GoldMaxRise);
+            gold.GetComponent<TextMeshPro>().sortingOrder = SortingOrder + 1;   // 데미지 숫자보다 앞
+            _goldPool = new SimplePool<DamagePopup>(gold, transform, 12);
             _session.OnBlockHit += HandleHit;
+            _session.OnGoldEarned += HandleGold;
         }
 
         void OnDestroy()
         {
-            if (_session != null) _session.OnBlockHit -= HandleHit;
+            if (_session == null) return;
+            _session.OnBlockHit -= HandleHit;
+            _session.OnGoldEarned -= HandleGold;
         }
 
         DamagePopup CreateTemplate()
@@ -93,20 +110,47 @@ namespace DigDeep
                     _byCell[key] = new CellPopup { popup = popup, serial = popup.Serial, total = hit.damage, time = now };
                 }
             }
-
-            int gems = _session.Config.ores[hit.oreIndex].gems;
-            if (hit.destroyed && gems > 0)
-                Spawn(p + Vector3.up * 0.3f, "보석 +" + gems, GemColor, 1.3f);
         }
 
-        DamagePopup Spawn(Vector3 pos, string label, Color color, float scale)
+        /// 블록을 깨서 받은 골드: 광부 머리 위에 금색으로 크게. 같은 칸에서 연달아 받으면 한 숫자로 합친다
+        void HandleGold(BlockHit hit, double gold)
         {
-            _pool.ReclaimFinished(_live, x => x.Finished);
-            if (_live.Count >= MaxLive) return null;
+            int cols = _session.Config.cols;
+            Vector3 top = hit.bedrock ? new Vector3(0f, -hit.depth, 0f)
+                                      : StrataView.BlockCenter(hit.depth, hit.col, cols) + Vector3.up * 0.5f;
+            Vector3 p = top + new Vector3(Random.Range(-Jitter, Jitter), GoldAboveRow, 0f);
 
-            DamagePopup popup = _pool.Get();
+            int key = hit.bedrock ? -1 : hit.col;
+            float now = Time.time;
+            if (_goldByCol.TryGetValue(key, out var e) && now - e.time < GoldMergeWindow
+                && !e.popup.Finished && e.popup.Serial == e.serial)
+            {
+                e.total += gold;
+                e.time = now;
+                e.popup.Bump("+" + NumberFormat.Short(e.total));
+                _goldByCol[key] = e;
+            }
+            else if (gold > 0)
+            {
+                var popup = SpawnFrom(_goldPool, _goldLive, p, "+" + NumberFormat.Short(gold), GoldColor, GoldScale);
+                if (popup != null) _goldByCol[key] = new CellPopup { popup = popup, serial = popup.Serial, total = gold, time = now };
+            }
+
+            int gems = hit.bedrock ? 0 : _session.Config.ores[hit.oreIndex].gems;
+            if (gems > 0) Spawn(p + Vector3.up * 0.55f, "보석 +" + gems, GemColor, 1.4f);
+        }
+
+        DamagePopup Spawn(Vector3 pos, string label, Color color, float scale) => SpawnFrom(_pool, _live, pos, label, color, scale);
+
+        /// 풀마다 살아 있는 목록을 따로 둔다 (끝난 숫자가 자기 풀로 돌아가야 움직임 설정이 섞이지 않는다)
+        DamagePopup SpawnFrom(SimplePool<DamagePopup> pool, List<DamagePopup> live, Vector3 pos, string label, Color color, float scale)
+        {
+            pool.ReclaimFinished(live, x => x.Finished);
+            if (live.Count >= MaxLive) return null;
+
+            DamagePopup popup = pool.Get();
             popup.Play(pos, label, color, scale);
-            _live.Add(popup);
+            live.Add(popup);
             return popup;
         }
     }

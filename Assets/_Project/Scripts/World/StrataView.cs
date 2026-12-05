@@ -17,7 +17,6 @@ namespace DigDeep
         const float DarkenMax = 0.6f;
         const float CameraFollow = 8f;
         /// 현재 행 윗면이 필드 위에서 이 비율 지점에 온다
-        const float RowTopInField = 0.34f;
 
         static readonly Color SkyColor = new Color32(0x8F, 0xD0, 0xFF, 255);
         static readonly Color GrassColor = new Color32(0x5B, 0xB0, 0x4F, 255);
@@ -26,6 +25,8 @@ namespace DigDeep
         [SerializeField] Camera worldCamera;
         [Tooltip("UI에서 지층이 보이는 영역. 카메라가 이 영역에 맞춰 위치를 잡는다")]
         [SerializeField] RectTransform field;
+        [Tooltip("광부가 선 줄(현재 행 윗면)을 필드 위에서 이 비율 지점에 둔다. 클수록 카메라가 올라가 광부가 화면 아래쪽에 선다")]
+        [Range(0.2f, 0.8f)] [SerializeField] float rowTopInField = 0.5f;
         [Tooltip("블록 그림")]
         [SerializeField] BlockSkin skin;
         [Tooltip("암반 글씨용")]
@@ -213,14 +214,14 @@ namespace DigDeep
             float halfWidth = _session.Config.cols * 0.5f;
             worldCamera.orthographicSize = halfWidth / Mathf.Max(0.01f, worldCamera.aspect);
 
-            // 현재 행 윗면(y = -cam)을 필드 위쪽 34% 지점에 맞춘다
+            // 현재 행 윗면(y = -cam)을 필드 위에서 rowTopInField 지점에 맞춘다
             float screenH = Mathf.Max(1, Screen.height);
-            float targetY = screenH * (1f - 0.6f * RowTopInField);
+            float targetY = screenH * (1f - 0.6f * rowTopInField);
             if (field != null)
             {
                 field.GetWorldCorners(_corners);   // 오버레이 캔버스라 픽셀 좌표
                 float top = _corners[1].y, bottom = _corners[0].y;
-                targetY = top - (top - bottom) * RowTopInField;
+                targetY = top - (top - bottom) * rowTopInField;
             }
             float unitsPerPixel = 2f * worldCamera.orthographicSize / screenH;
             float camY = -_cam + (screenH * 0.5f - targetY) * unitsPerPixel;

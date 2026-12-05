@@ -28,6 +28,8 @@ namespace DigDeep
         AudioSource[] _voices;
         Sfx[] _voiceId;
         AudioSource _bgm;
+        AudioSource _drill;
+        float _lastDrilling = -999f;
         float[] _lastPlayed;
         bool _clickPending;
         int _specificFrame = -1;
@@ -45,6 +47,8 @@ namespace DigDeep
 
             _bgm = NewSource();
             _bgm.loop = true;
+            _drill = NewSource();
+            _drill.loop = true;
 
             CurrentMode = (Mode)Mathf.Clamp(PlayerPrefs.GetInt(PrefKey, 0), 0, 2);
         }
@@ -66,6 +70,8 @@ namespace DigDeep
             _session.OnBedrockBroken += HandleBedrockBroken;
             _session.OnRebirth += HandleRebirth;
             UiSound.Requested += PlayUi;
+            MinerRig.Drilling += HandleDrilling;
+            MinerRig.Impact += HandleImpact;
 
             // 모든 버튼·토글에 클릭음 (비활성 탭 안의 것까지)
             foreach (Selectable sel in FindObjectsByType<Selectable>(FindObjectsInactive.Include, FindObjectsSortMode.None))
@@ -86,6 +92,8 @@ namespace DigDeep
         void OnDestroy()
         {
             UiSound.Requested -= PlayUi;
+            MinerRig.Drilling -= HandleDrilling;
+            MinerRig.Impact -= HandleImpact;
             if (_session == null) return;
             _session.OnBlockHit -= HandleHit;
             _session.OnBlast -= HandleBlast;
@@ -123,7 +131,8 @@ namespace DigDeep
                 if (!hit.destroyed) Play(Sfx.BedrockHit);
                 return;
             }
-            if (!hit.destroyed) { Play(Sfx.Hit); return; }
+            // 일반 블록을 치는 소리는 도구마다 따로 낸다 (HandleImpact: 곡괭이·삽, 드릴은 반복음, 다이너마이트는 폭발음)
+            if (!hit.destroyed) return;
 
             Play(Sfx.Break);
             OreData ore = _session.Config.ores[hit.oreIndex];
@@ -132,6 +141,14 @@ namespace DigDeep
         }
 
         void HandleBlast(int depth, int col) => Play(Sfx.Blast);
+
+        /// 도구가 블록에 닿는 순간 (화면 연출 시점). 암반에서는 금속성 암반 타격음이 따로 나므로 내지 않는다
+        void HandleImpact(ToolPatternKind kind, Vector3 at)
+        {
+            if (_session == null || _session.CurrentRowIsBedrock) return;
+            if (kind == ToolPatternKind.Single) Play(Sfx.Pickaxe);
+            else if (kind == ToolPatternKind.Wide) Play(Sfx.Shovel);
+        }
 
         void HandleDepth(int depth)
         {
@@ -152,8 +169,33 @@ namespace DigDeep
 
         void RequestClick() => _clickPending = true;
 
+        // ─────────────────────────── 드릴 (반복 소리) ───────────────────────────
+
+        const float DrillHold = 0.2f;   // 이만큼 파는 신호가 없으면 멈춘 것으로 본다
+        const float DrillFade = 8f;     // 켜지고 꺼질 때 음량이 따라가는 빠르기
+
+        /// 드릴 광부가 파는 동안 짧은 간격으로 온다 (어느 광부든)
+        void HandleDrilling(Vector3 tip) => _lastDrilling = Time.unscaledTime;
+
+        void UpdateDrill()
+        {
+            SoundLibrary.Entry e = library != null ? library.Get(Sfx.Drill) : null;
+            AudioClip clip = e != null && e.clips != null && e.clips.Length > 0 ? e.clips[0] : null;
+            bool on = clip != null && CurrentMode != Mode.Off && Time.unscaledTime - _lastDrilling < DrillHold;
+            float target = on ? e.volume : 0f;
+            _drill.volume = Mathf.MoveTowards(_drill.volume, target, DrillFade * Time.unscaledDeltaTime * Mathf.Max(0.05f, e != null ? e.volume : 1f));
+            if (on && !_drill.isPlaying)
+            {
+                _drill.clip = clip;
+                _drill.time = UnityEngine.Random.Range(0f, clip.length * 0.9f);   // 매번 같은 자리에서 시작하지 않게
+                _drill.Play();
+            }
+            else if (!on && _drill.isPlaying && _drill.volume <= 0f) _drill.Stop();
+        }
+
         void LateUpdate()
         {
+            UpdateDrill();
             if (!_clickPending) return;
             _clickPending = false;
             if (_specificFrame != Time.frameCount) Play(Sfx.Click);

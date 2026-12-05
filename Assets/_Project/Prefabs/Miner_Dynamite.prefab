@@ -1422,6 +1422,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4c08aaf31808fdb42843ff8be76fb0ca, type: 3}
   m_Name: 
   m_EditorClassIdentifier: DigDeep.Runtime::DigDeep.MinerRig
+  kind: 3
   attackLength: 0.6
   impactTime: 0.5
   continuous: 0

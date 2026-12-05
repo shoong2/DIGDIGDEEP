@@ -23,10 +23,14 @@ namespace DigDeep
         public static event System.Action<Vector3, float> Tossed;
         /// 불꽃을 튀기는 도구(곡괭이)가 블록에 닿는 순간 (날 위치)
         public static event System.Action<Vector3> Struck;
+        /// 휘두르는 도구가 블록에 닿는 순간 (도구 종류, 날 위치). 도구별 타격음용
+        public static event System.Action<ToolPatternKind, Vector3> Impact;
         /// 드릴이 파는 동안 일정 간격으로 (드릴 끝 위치)
         public static event System.Action<Vector3> Drilling;
         const float DustInterval = 0.08f;
 
+        [Tooltip("이 광부의 도구 종류 (도구별 소리를 고를 때 쓴다)")]
+        public ToolPatternKind kind;
         [Tooltip("Attack 상태 클립 길이(초)")]
         public float attackLength = 0.717f;
         [Tooltip("클립에서 도구가 블록에 닿는 순간(초)")]
@@ -100,7 +104,8 @@ namespace DigDeep
             // 공격 시간이 mark를 막 지났는지 (새 공격이 시작돼 시간이 되돌아간 경우 포함)
             bool Crossed(float mark) => mark > 0f && attackTime >= mark && (prev < mark || prev > attackTime);
             bool toss = pose != null && !pose.freezePreview && pose.tossTime > 0f && Crossed(pose.tossTime);
-            bool strike = sparks && Crossed(impactTime);
+            bool impact = !continuous && !(pose != null && pose.freezePreview) && Crossed(impactTime);
+            bool strike = sparks && impact;
             if (leanBody != null)
             {
                 // 애니메이션이 이번 프레임에 몸통 회전을 쓰지 않았으면 (쓰는 곡선이 없는 클립) 지난 프레임에
@@ -136,6 +141,7 @@ namespace DigDeep
             if (toss && hold && Tossed != null)
                 Tossed(tool.TransformPoint(0f, pose.bladeTip, 0f), -Mathf.Sign(transform.lossyScale.x));   // SPUM: +x 크기 = 왼쪽(-x)을 봄
             if (strike && toolHead != null) Struck?.Invoke(toolHead.bounds.center);
+            if (impact && Impact != null) Impact(kind, toolHead != null ? toolHead.bounds.center : transform.position);
             EmitDust();
         }
 

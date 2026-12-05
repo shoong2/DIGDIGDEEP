@@ -3,7 +3,8 @@
     "rootNamespace": "DigDeep",
     "references": [
         "Unity.TextMeshPro",
-        "UnityEngine.UI"
+        "UnityEngine.UI",
+        "Unity.InputSystem"
     ],
     "autoReferenced": true
 }

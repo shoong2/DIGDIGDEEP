@@ -112,6 +112,16 @@ namespace DigDeep
         [Header("시작값")]
         public int startGems = 100;
 
+        [Header("탭 가속 (화면을 두드리면 잠깐 빨라진다)")]
+        [Tooltip("탭 한 번에 차는 게이지 (0~1)")]
+        public float tapHeatPerTap = 0.08f;
+        [Tooltip("탭을 멈춘 뒤 이 시간(초)은 게이지가 줄지 않는다")]
+        public float tapHoldTime = 0.5f;
+        [Tooltip("그 뒤 1초에 줄어드는 게이지")]
+        public float tapHeatDecay = 0.35f;
+        [Tooltip("게이지가 가득일 때 공격 속도 배율")]
+        public float tapMaxBoost = 2f;
+
         public bool IsBedrockRow(int depth) => depth > 0 && bossInterval > 0 && depth % bossInterval == 0;
 
         /// 환생 조건: 첫 암반(bossInterval m 행)을 깨고 그 아래로 내려감

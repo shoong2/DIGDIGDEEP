@@ -50,13 +50,16 @@ namespace DigDeep
                 case Sfx.Break:         return new Entry(id, 0.6f,  0f, 0.06f, 3);
                 case Sfx.Ore:           return new Entry(id, 0.7f,  0f, 0.08f, 2);
                 case Sfx.Gem:           return new Entry(id, 0.8f,  0f,    0.15f, 1);
-                case Sfx.Blast:         return new Entry(id, 0.8f,  0f, 0.15f, 2);
+                case Sfx.Blast:         return new Entry(id, 0.65f, 0.08f, 0.15f, 3);   // 자주 터지므로 작게, 매번 조금씩 다르게. 겹쳐 울려 소리가 빠지지 않게
                 case Sfx.BedrockAppear: return new Entry(id, 0.9f,  0f,    0.5f,  1);
                 case Sfx.BedrockBreak:  return new Entry(id, 1f,    0f,    0.5f,  1);
                 case Sfx.Upgrade:       return new Entry(id, 0.7f,  0f, 0.04f, 3);
                 case Sfx.Gacha:         return new Entry(id, 0.8f,  0f,    0.1f,  1);
                 case Sfx.Merge:         return new Entry(id, 0.8f,  0f,    0.1f,  1);
                 case Sfx.Rebirth:       return new Entry(id, 1f,    0f,    1f,    1);
+                case Sfx.Drill:         return new Entry(id, 0.3f,  0f, 0f,    1);   // 반복 소리: 음량만 쓴다
+                case Sfx.Pickaxe:       return new Entry(id, 0.5f,  0.05f, 0.06f, 3);
+                case Sfx.Shovel:        return new Entry(id, 0.55f, 0.05f, 0.06f, 3);
                 case Sfx.Click:         return new Entry(id, 0.5f,  0f, 0.03f, 2);
                 default:                return new Entry(id, 1f,    0f,    0.05f, 2);
             }
