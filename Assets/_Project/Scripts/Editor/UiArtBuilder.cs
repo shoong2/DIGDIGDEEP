@@ -37,6 +37,7 @@ namespace DigDeep.EditorTools
 
         public static Sprite Load(string name)
         {
+            if (IsPixelIcon(name)) return LoadPixelIcon(name);
             string path = (name.StartsWith("icon_") ? IconFolder : Folder) + "/" + name + ".png";
             var s = AssetDatabase.LoadAssetAtPath<Sprite>(path);
             if (s == null) throw new InvalidOperationException("UI 그림이 없습니다: " + path);
@@ -73,6 +74,106 @@ namespace DigDeep.EditorTools
             Icon("icon_swing", 0x7FD7FF, (x, y) => RoundBox(x, y, 64, 64, 22, 56, 10));
             Icon("icon_money", 0x6CCB5F, (x, y) => RoundBox(x, y, 64, 64, 56, 36, 10));
             Icon("icon_close", 0xFFFFFF, (x, y) => Cross(x, y));
+            EnsurePixelTints();
+            ShrinkLargeIcons();
+        }
+
+        /// 크게 늘려 저장된 아이콘(fire.png는 2048px)은 아이콘 크기에 맞게 가져온다 - 메모리 낭비 방지
+        static void ShrinkLargeIcons()
+        {
+            const int Max = 256;
+            foreach (var icon in PixelIcons.Values)
+            {
+                var imp = AssetImporter.GetAtPath($"{PixelSource}/icons/{icon}.png") as TextureImporter;
+                if (imp == null || imp.maxTextureSize <= Max) continue;
+                imp.GetSourceTextureWidthAndHeight(out int w, out int h);
+                if (Mathf.Max(w, h) <= Max) continue;
+                imp.maxTextureSize = Max;
+                imp.mipmapEnabled = false;
+                imp.SaveAndReimport();
+            }
+        }
+
+        // ─────────────────────────── 픽셀 나무 스킨 (Pixel UI Free) ───────────────────────────
+
+        /// 픽셀 아트 원본 (Asset Store 'Pixel UI Free'). 16px 남짓한 그림이라 크게 늘려 쓴다
+        public const string PixelSource = "Assets/PixelUIFree/Sprites";
+        public const string PixelFolder = Folder + "/Pixel";
+        /// 그림 1픽셀이 캔버스(1080 기준)에서 차지하는 크기. 9-slice 배율은 이 값의 역수를 곱한다
+        public const float PixelSize = 6f;
+
+        /// 틀 역할 → 나무 테마 그림
+        static readonly System.Collections.Generic.Dictionary<string, string> WoodFrames = new()
+        {
+            { Box, "button_normal" }, { Flat, "panel" }, { Inset, "panel_inset" },
+            { Sheet, "window" }, { Circle, "button_normal" },
+        };
+
+        /// 임시 아이콘 중 픽셀 아이콘으로 바꾼 것 (나머지는 아직 임시 그림)
+        static readonly System.Collections.Generic.Dictionary<string, string> PixelIcons = new()
+        {
+            { "icon_gold", "coin" }, { "icon_gem", "gem" }, { "icon_close", "cross" }, { "icon_money", "bag" },
+            { "icon_power", "fire" }, { "icon_swing", "sword" }, { "icon_rebirth", "star" },
+            { "icon_miner", "user" }, { "icon_auto", "play" },
+        };
+
+        public static bool IsPixelIcon(string icon) => PixelIcons.ContainsKey(icon);
+
+        /// 틀 그림. tint = false면 나무 색 그대로 (흰색으로 그린다), true면 흑백으로 바꾼 나무 그림이라
+        /// Image.color로 물들여 초록 버튼·등급 색 칸 같은 의미 있는 색을 낸다. 배너 무늬는 원래 그림
+        public static Sprite Frame(string role, bool tint)
+        {
+            if (!WoodFrames.TryGetValue(role, out var wood)) return Load(role);
+            string path = tint ? $"{PixelFolder}/{wood}_tint.png" : $"{PixelSource}/themes/wood/{wood}.png";
+            var s = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            if (s == null) throw new InvalidOperationException("UI 그림이 없습니다: " + path);
+            return s;
+        }
+
+        static Sprite LoadPixelIcon(string icon)
+        {
+            string path = $"{PixelSource}/icons/{PixelIcons[icon]}.png";
+            var s = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            if (s == null) throw new InvalidOperationException("UI 그림이 없습니다: " + path);
+            return s;
+        }
+
+        /// 나무 그림을 밝기만 남긴 흑백으로 (가장 밝은 픽셀이 흰색). 외곽선·음영은 그대로 어둡게 남아 물들여도 입체감이 산다
+        static void EnsurePixelTints()
+        {
+            Directory.CreateDirectory(PixelFolder);
+            foreach (var wood in new System.Collections.Generic.HashSet<string>(WoodFrames.Values))
+            {
+                string src = $"{PixelSource}/themes/wood/{wood}.png";
+                string dst = $"{PixelFolder}/{wood}_tint.png";
+                if (File.Exists(dst)) continue;
+                var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                tex.LoadImage(File.ReadAllBytes(src));
+                var px = tex.GetPixels();
+                float max = 0.001f;
+                foreach (var c in px) if (c.a > 0.5f) max = Mathf.Max(max, c.grayscale);
+                for (int i = 0; i < px.Length; i++)
+                {
+                    float g = Mathf.Clamp01(px[i].grayscale / max);
+                    px[i] = new Color(g, g, g, px[i].a);
+                }
+                tex.SetPixels(px);
+                File.WriteAllBytes(dst, tex.EncodeToPNG());
+                UnityEngine.Object.DestroyImmediate(tex);
+
+                var srcImp = (TextureImporter)AssetImporter.GetAtPath(src);
+                AssetDatabase.ImportAsset(dst);
+                var imp = (TextureImporter)AssetImporter.GetAtPath(dst);
+                imp.textureType = TextureImporterType.Sprite;
+                imp.spriteImportMode = SpriteImportMode.Single;
+                imp.spritePixelsPerUnit = srcImp.spritePixelsPerUnit;
+                imp.spriteBorder = srcImp.spriteBorder;
+                imp.filterMode = FilterMode.Point;
+                imp.textureCompression = TextureImporterCompression.Uncompressed;
+                imp.mipmapEnabled = false;
+                imp.alphaIsTransparency = true;
+                imp.SaveAndReimport();
+            }
         }
 
         // ─────────────────────────── 그리기 ───────────────────────────

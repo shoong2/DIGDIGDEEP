@@ -49,7 +49,7 @@ namespace DigDeep
 
                 Miner m = Miners[i];
                 m.swing = Math.Max(0f, m.swing - dt * SwingFadePerSecond);
-                m.cooldown -= dt;
+                m.cooldown -= dt * _session.SpeedBoost;   // 탭 가속: 다음 타격까지 기다림이 빨리 줄어든다
 
                 if (m.targetCol < 0 || row.blocks[m.targetCol].hp <= 0) m.targetCol = PickTarget(row, i);
                 if (m.targetCol < 0) continue;
@@ -84,7 +84,7 @@ namespace DigDeep
                 if (state.equipped[i].IsEmpty) continue;
                 Miner m = Miners[i];
                 m.swing = Math.Max(0f, m.swing - dt * SwingFadePerSecond);
-                m.cooldown -= dt;
+                m.cooldown -= dt * _session.SpeedBoost;   // 탭 가속: 다음 타격까지 기다림이 빨리 줄어든다
 
                 float tx = cfg.cols * 0.5f + (i - 1) * BedrockSpread;
                 m.targetCol = Math.Max(0, Math.Min(cfg.cols - 1, (int)Math.Floor(tx)));

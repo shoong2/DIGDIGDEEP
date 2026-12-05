@@ -22,6 +22,12 @@ namespace DigDeep
         Merge,
         Rebirth,
         Click,
+        /// 드릴이 파는 동안 반복 (한 번씩 치는 소리가 아니라 이어지는 소리)
+        Drill,
+        /// 곡괭이가 블록에 닿는 순간
+        Pickaxe,
+        /// 삽이 흙에 박히는 순간
+        Shovel,
     }
 
     /// <summary>

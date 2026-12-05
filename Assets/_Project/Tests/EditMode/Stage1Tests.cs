@@ -45,6 +45,21 @@ namespace DigDeep.Tests
         public void NumberFormat_matches_prototype(double value, string expected)
             => Assert.AreEqual(expected, NumberFormat.Short(value));
 
+        // ─────────────────────────── 지층 ───────────────────────────
+
+        [Test]
+        public void Layers_go_in_order_then_stay_on_the_last()
+        {
+            int n = _cfg.layers.Length, step = _cfg.layerInterval;
+            Assert.AreEqual(0, _cfg.LayerIndexAt(0));
+            Assert.AreEqual(1, _cfg.LayerIndexAt(step));
+            Assert.AreEqual(n - 1, _cfg.LayerIndexAt(step * (n - 1)));
+            Assert.AreEqual(n - 1, _cfg.LayerIndexAt(step * n), "마지막 지층 아래에서 처음 지층으로 돌아가면 안 된다");
+            Assert.AreEqual(n - 1, _cfg.LayerIndexAt(step * n * 10));
+            Assert.IsTrue(_cfg.IsLayerStart(step * (n - 1)));
+            Assert.IsFalse(_cfg.IsLayerStart(step * n), "마지막 지층 아래에서는 '진입' 배너가 다시 뜨지 않는다");
+        }
+
         // ─────────────────────────── 시작 상태 ───────────────────────────
 
         [Test]

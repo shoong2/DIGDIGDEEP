@@ -52,15 +52,16 @@ namespace DigDeep
             Ore("보석", 0.012f, 1f,  1f,   1, new Color32(0x2F, 0xB3, 0xD9, 255)),
         };
 
-        [Header("지층 테마 (순환)")]
+        [Header("지층 - 위에서부터 차례로. 마지막 지층(기반암) 아래로는 끝까지 그 지층")]
+        [Tooltip("body = 파편 색. 블록 그림의 평균색")]
         public LayerData[] layers =
         {
-            Layer("흙층",     0xA7754A),
-            Layer("자갈층",   0x9B8F84),
-            Layer("석회암층", 0xD8C9A3),
-            Layer("현무암층", 0x5C5560),
-            Layer("화산층",   0x8A3D2E),
-            Layer("수정층",   0x6C7FC4),
+            Layer("흙층",     0x8E6B50),
+            Layer("자갈층",   0x84807F),
+            Layer("화강암층", 0x797979),
+            Layer("응회암층", 0x6C6D67),
+            Layer("심층암층", 0x505053),
+            Layer("기반암층", 0x555555),
         };
 
         [Header("광부")]
@@ -111,6 +112,16 @@ namespace DigDeep
         [Header("시작값")]
         public int startGems = 100;
 
+        [Header("탭 가속 (화면을 두드리면 잠깐 빨라진다)")]
+        [Tooltip("탭 한 번에 차는 게이지 (0~1)")]
+        public float tapHeatPerTap = 0.08f;
+        [Tooltip("탭을 멈춘 뒤 이 시간(초)은 게이지가 줄지 않는다")]
+        public float tapHoldTime = 0.5f;
+        [Tooltip("그 뒤 1초에 줄어드는 게이지")]
+        public float tapHeatDecay = 0.35f;
+        [Tooltip("게이지가 가득일 때 공격 속도 배율")]
+        public float tapMaxBoost = 2f;
+
         public bool IsBedrockRow(int depth) => depth > 0 && bossInterval > 0 && depth % bossInterval == 0;
 
         /// 환생 조건: 첫 암반(bossInterval m 행)을 깨고 그 아래로 내려감
@@ -118,8 +129,12 @@ namespace DigDeep
 
         public LayerData LayerAt(int depth) => layers[LayerIndexAt(depth)];
 
-        /// 이 깊이의 지층 번호 (layers 순환)
-        public int LayerIndexAt(int depth) => Mathf.Max(0, depth) / Mathf.Max(1, layerInterval) % layers.Length;
+        /// 이 깊이의 지층 번호. 마지막 지층에 닿으면 더 내려가도 마지막 지층이다 (순환하지 않는다)
+        public int LayerIndexAt(int depth) => Mathf.Min(Mathf.Max(0, depth) / Mathf.Max(1, layerInterval), layers.Length - 1);
+
+        /// 새 지층이 시작되는 깊이인가 (마지막 지층 아래의 50m 간격은 아니다)
+        public bool IsLayerStart(int depth)
+            => depth > 0 && depth % Mathf.Max(1, layerInterval) == 0 && depth / Mathf.Max(1, layerInterval) < layers.Length;
 
         static OreData Ore(string n, float chance, float gold, float hp, int gems, Color color)
             => new OreData { name = n, chance = chance, goldMultiplier = gold, hpMultiplier = hp, gems = gems, color = color };

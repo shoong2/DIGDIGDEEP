@@ -23,10 +23,14 @@ namespace DigDeep
         public static event System.Action<Vector3, float> Tossed;
         /// 불꽃을 튀기는 도구(곡괭이)가 블록에 닿는 순간 (날 위치)
         public static event System.Action<Vector3> Struck;
+        /// 휘두르는 도구가 블록에 닿는 순간 (도구 종류, 날 위치). 도구별 타격음용
+        public static event System.Action<ToolPatternKind, Vector3> Impact;
         /// 드릴이 파는 동안 일정 간격으로 (드릴 끝 위치)
         public static event System.Action<Vector3> Drilling;
         const float DustInterval = 0.08f;
 
+        [Tooltip("이 광부의 도구 종류 (도구별 소리를 고를 때 쓴다)")]
+        public ToolPatternKind kind;
         [Tooltip("Attack 상태 클립 길이(초)")]
         public float attackLength = 0.717f;
         [Tooltip("클립에서 도구가 블록에 닿는 순간(초)")]
@@ -59,6 +63,8 @@ namespace DigDeep
         public Transform[] shoulderPads;
         [Tooltip("손이 목표에 닿지 않을 때 팔을 끌어당길 수 있는 최대 거리(월드 단위)")]
         public float maxStretch = 0.2f;
+        [Tooltip("손 위치·팔 각도 미세 조정 에셋 (있으면 매 프레임 읽는다)")]
+        public MinerHands handTweak;
 
         [Header("앞에 모아 쥐기 (holdPoint를 비우면 쓰지 않는다)")]
         [Tooltip("두 손이 모이고 도구를 쥐는 점 (몸에 붙어 있어 숨쉬기 동작을 따라간다)")]
@@ -98,7 +104,8 @@ namespace DigDeep
             // 공격 시간이 mark를 막 지났는지 (새 공격이 시작돼 시간이 되돌아간 경우 포함)
             bool Crossed(float mark) => mark > 0f && attackTime >= mark && (prev < mark || prev > attackTime);
             bool toss = pose != null && !pose.freezePreview && pose.tossTime > 0f && Crossed(pose.tossTime);
-            bool strike = sparks && Crossed(impactTime);
+            bool impact = !continuous && !(pose != null && pose.freezePreview) && Crossed(impactTime);
+            bool strike = sparks && impact;
             if (leanBody != null)
             {
                 // 애니메이션이 이번 프레임에 몸통 회전을 쓰지 않았으면 (쓰는 곡선이 없는 클립) 지난 프레임에
@@ -134,6 +141,7 @@ namespace DigDeep
             if (toss && hold && Tossed != null)
                 Tossed(tool.TransformPoint(0f, pose.bladeTip, 0f), -Mathf.Sign(transform.lossyScale.x));   // SPUM: +x 크기 = 왼쪽(-x)을 봄
             if (strike && toolHead != null) Struck?.Invoke(toolHead.bounds.center);
+            if (impact && Impact != null) Impact(kind, toolHead != null ? toolHead.bounds.center : transform.position);
             EmitDust();
         }
 
@@ -190,12 +198,18 @@ namespace DigDeep
 
         void ReachArms()
         {
+            float face = Mathf.Sign(transform.lossyScale.x);
             // 목표가 도구 위 점이면 앞 팔을 돌릴 때 같이 움직이므로, 모든 목표를 먼저 읽어 둔다
             if (_targets == null || _targets.Length != arms.Length) _targets = new Vector2[arms.Length];
             for (int i = 0; i < arms.Length; i++)
             {
                 Transform goal = handTargets != null && i < handTargets.Length && handTargets[i] != null ? handTargets[i] : holdPoint;
                 _targets[i] = goal != null ? (Vector2)goal.position : new Vector2(float.NaN, 0f);
+                if (goal != null && handTweak != null)
+                {
+                    Vector2 o = handTweak.Offset(i);
+                    _targets[i] += new Vector2(-face * o.x, o.y);   // SPUM: +x 크기 = 왼쪽(-x)을 봄
+                }
             }
             for (int i = 0; i < arms.Length && i < hands.Length; i++)
             {
@@ -217,9 +231,23 @@ namespace DigDeep
                 float delta = Vector2.SignedAngle((Vector2)hand.position - shoulder, target - shoulder);
                 arm.RotateAround(arm.position, Vector3.forward, delta);
                 Vector2 gap = target - (Vector2)hand.position;
-                arm.position += (Vector3)Vector2.ClampMagnitude(gap, maxStretch);
+                arm.position += (Vector3)Vector2.ClampMagnitude(gap, handTweak != null ? handTweak.maxStretch : maxStretch);
+                // 조정 각도: 팔만 어깨 축에서 더 돌린다 (바라보는 쪽으로 들어 올림이 +)
+                float extra = handTweak != null ? -face * handTweak.Angle(i) : 0f;
+                if (extra != 0f) arm.RotateAround(arm.position, Vector3.forward, extra);
 
-                if (pad != null) pad.SetPositionAndRotation(padPos, padRot);
+                // 어깨 보호대는 팔과 따로: 원래 자리에 둔 뒤 조정 값만큼 옮기고 자기 중심에서 돌린다
+                if (pad != null)
+                {
+                    pad.SetPositionAndRotation(padPos, padRot);
+                    if (handTweak != null)
+                    {
+                        Vector2 o = handTweak.ShoulderOffset(i);
+                        pad.position += new Vector3(-face * o.x, o.y, 0f);
+                        float a = handTweak.ShoulderAngle(i);
+                        if (a != 0f) pad.RotateAround(pad.position, Vector3.forward, -face * a);
+                    }
+                }
             }
         }
 

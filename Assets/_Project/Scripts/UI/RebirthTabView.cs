@@ -18,6 +18,7 @@ namespace DigDeep
         [SerializeField] TMP_Text gainText;
         [SerializeField] Button rebirthButton;
         [SerializeField] TMP_Text buttonText;
+        [SerializeField] TMP_Text ownedText;   // 가진 환생석 (HUD에는 없고 이 시트에서만 보인다)
 
         GameSession _session;
         float _armedUntil = -1f;
@@ -58,6 +59,7 @@ namespace DigDeep
             int unlock = _session.Config.RebirthUnlockDepth;
             maxDepthText.text = $"이번 회차 최고 깊이 {s.maxDepth}m";
             gainText.text = "+" + gain;
+            if (ownedText != null) ownedText.text = "보유 환생석 " + NumberFormat.Short(s.rebirthStones);
 
             rebirthButton.interactable = gain > 0;
             if (gain <= 0)

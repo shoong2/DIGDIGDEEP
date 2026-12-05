@@ -84,6 +84,7 @@ namespace DigDeep.EditorTools
             Set(coins, "game", game);
             Set(coins, "worldCamera", cam);
             Set(coins, "goldIcon", goldIcon);
+            Set(coins, "coinSprite", UiArtBuilder.Load("icon_gold"));
             BuildOfflinePopup(canvasRt, game);
             return field;
         }
@@ -132,8 +133,9 @@ namespace DigDeep.EditorTools
                 Anchor(label, new Vector2(r, 0f), new Vector2(r, 0f), new Vector2(-70, -58), new Vector2(70, -18));
                 nodeLabels[i] = label;
             }
-            var marker = Icon(track, "Marker", "icon_miner", 84);
+            var marker = Rect(track, "Marker", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f));
             Anchor(marker, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(-42, -42), new Vector2(42, 42));
+            PickaxeIcon(marker);
 
             // 가운데: 깊이, 지층, 남은 거리
             var depth = Text(hud, "Depth", "0m", 84, Color.white, TextAlignmentOptions.Center, outlined: true);
@@ -145,10 +147,9 @@ namespace DigDeep.EditorTools
             var remain = Text(hud, "Remain", "", 28, Color.white, TextAlignmentOptions.Center, outlined: true);
             Anchor(remain, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-220, -310), new Vector2(220, -270));
 
-            // 오른쪽: 재화 알약 3개
+            // 오른쪽: 재화 알약 2개 (환생석은 환생 시트 안에서만 보인다)
             var cash = CurrencyPill(hud, "Gold", "icon_gold", 0, out RectTransform goldIcon);
             var gem = CurrencyPill(hud, "Gem", "icon_gem", 1, out _);
-            var stone = CurrencyPill(hud, "Stone", "icon_stone", 2, out _);
 
             Set(view, "depthText", depth);
             Set(view, "layerText", layer);
@@ -159,7 +160,6 @@ namespace DigDeep.EditorTools
             Set(view, "marker", marker);
             Set(view, "cashText", cash);
             Set(view, "gemText", gem);
-            Set(view, "stoneText", stone);
             Set(view, "speedButton", speedBtn);
             Set(view, "speedText", speedText);
             return goldIcon;
@@ -196,7 +196,7 @@ namespace DigDeep.EditorTools
 
         static (Button tool, Button rebirth) BuildSideButtons(RectTransform safe, out Toggle auto)
         {
-            var tool = SideTab(safe, "ToolButton", "도구", "icon_tool", Sky, 0, left: true);
+            var tool = SideTab(safe, "ToolButton", "도구", PickaxeIconName, Sky, 0, left: true);
             var rebirth = SideTab(safe, "RebirthButton", "환생", "icon_rebirth", Lilac, 1, left: true);
 
             // 자동 강화(테스트용): 오른쪽 탭. 켜지면 초록 덮개가 보인다
@@ -226,11 +226,52 @@ namespace DigDeep.EditorTools
             return rt;
         }
 
+        const string PickaxeIconName = "pickaxe";
+        static readonly Color PickaxeSilver = new Color32(0xD2, 0xD8, 0xE0, 255);
+        const float PickaxeIconScale = 2f;   // 그림 1픽셀 = 캔버스 2. 정수 배라 픽셀 크기가 고르다
+
+        /// 은색 곡괭이 아이콘 (광부가 드는 그림 그대로: 손잡이 + 은색으로 칠한 날, 오른쪽으로 45도).
+        /// parent의 가운데에 놓는다. 진행바의 광부 표시와 도구 버튼이 같이 쓴다
+        public static void PickaxeIcon(RectTransform parent)
+        {
+            for (int i = parent.childCount - 1; i >= 0; i--)
+                if (parent.GetChild(i).name.StartsWith("Pickaxe")) Object.DestroyImmediate(parent.GetChild(i).gameObject);
+            var old = parent.GetComponent<Image>();
+            if (old != null) old.enabled = false;   // 예전 아이콘 그림은 끈다
+
+            var holder = new GameObject("Pickaxe", typeof(RectTransform)).GetComponent<RectTransform>();
+            holder.SetParent(parent, false);
+            holder.anchorMin = holder.anchorMax = holder.pivot = new Vector2(0.5f, 0.5f);
+            holder.anchoredPosition = Vector2.zero;
+            holder.localRotation = Quaternion.Euler(0f, 0f, -45f);
+            foreach (var (part, color) in new[] { ("pickaxe_handle", Color.white), ("pickaxe_head", PickaxeSilver) })
+            {
+                var sprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Art/Miner/" + part + ".png");
+                var go = new GameObject(part, typeof(RectTransform), typeof(Image));
+                var rt = go.GetComponent<RectTransform>();
+                rt.SetParent(holder, false);
+                rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+                rt.sizeDelta = sprite.rect.size * PickaxeIconScale;
+                var img = go.GetComponent<Image>();
+                img.sprite = sprite;
+                img.color = color;
+                img.raycastTarget = false;
+            }
+            // 그림이 칸 위쪽으로 3픽셀 치우쳐 있어 45도 돌리면 오른쪽 위로 뜬다: 그만큼 되돌린다
+            holder.anchoredPosition = new Vector2(-2f, -2f);
+        }
+
         static void SideTabContent(RectTransform rt, string label, string icon, bool left)
         {
             // 보이는 부분(숨긴 40 제외)의 가운데
             float cx = left ? TabHidden / 2 : -TabHidden / 2;
-            var ic = Icon(rt, "Icon", icon, 72);
+            RectTransform ic;
+            if (icon == PickaxeIconName)
+            {
+                ic = Rect(rt, "Icon", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f));
+                PickaxeIcon(ic);
+            }
+            else ic = Icon(rt, "Icon", icon, 72);
             Anchor(ic, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(cx - 36, -94), new Vector2(cx + 36, -22));
             var t = Text(rt, "Label", label, 34, Color.white, TextAlignmentOptions.Center, outlined: true);
             Anchor(t, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(cx - 10, 18), new Vector2(cx + 10, 62));
@@ -240,9 +281,9 @@ namespace DigDeep.EditorTools
         {
             var rt = SideTabRect(safe, name, index, left);
             var img = rt.gameObject.AddComponent<Image>();
-            img.sprite = UiArtBuilder.Load(UiArtBuilder.Box);
+            img.sprite = UiArtBuilder.Frame(UiArtBuilder.Box, tint: true);
             img.type = UnityEngine.UI.Image.Type.Sliced;
-            img.pixelsPerUnitMultiplier = 1.2f;
+            img.pixelsPerUnitMultiplier = 1.2f / UiArtBuilder.PixelSize;
             var b = MakeButton(rt, color, new Color(color.r * 0.85f, color.g * 0.85f, color.b * 0.85f, 1f));
             SideTabContent(rt, label, icon, left);
             return b;
@@ -259,7 +300,7 @@ namespace DigDeep.EditorTools
 
             string[] titles = { "파워", "속도", "수익" };
             string[] icons = { "icon_power", "icon_swing", "icon_money" };
-            const float Margin = 24, Gap = 18, Bottom = 16, CardH = 220;
+            const float Margin = 24, Gap = 18, Bottom = 16, CardH = 264;   // 제목이 카드 안에 들어가 카드가 줄 높이를 거의 다 쓴다
             var so = new SerializedObject(view);
             var cards = so.FindProperty("cards");
             cards.arraySize = 3;
@@ -269,15 +310,15 @@ namespace DigDeep.EditorTools
                 // 균등 3칸
                 float w = (Reference.x - Margin * 2 - Gap * 2) / 3f;
                 float x = Margin + i * (w + Gap);
-                var title = Text(row, "Title_" + titles[i], titles[i], 36, Color.white, TextAlignmentOptions.Center, outlined: true);
-                Anchor(title, Vector2.zero, Vector2.zero, new Vector2(x, Bottom + CardH + 4), new Vector2(x + w, Bottom + CardH + 52));
-
                 var card = Img(row, "Card_" + titles[i], UiArtBuilder.Box, Green, 1f);
                 Anchor(card, Vector2.zero, Vector2.zero, new Vector2(x, Bottom), new Vector2(x + w, Bottom + CardH));
                 var button = MakeButton(card, Green, GreenDark);
 
                 var ic = Icon(card, "Icon", icons[i], 76);
                 Anchor(ic, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(-14, -58), new Vector2(62, 18));
+                // 제목: 카드 윗줄 가운데 (왼쪽 아이콘, 오른쪽 레벨 사이)
+                var title = Text(card, "Title", titles[i], 38, Color.white, TextAlignmentOptions.Center, outlined: true);
+                Anchor(title, new Vector2(0f, 1f), Vector2.one, new Vector2(60, -60), new Vector2(-60, -12));
                 var level = Text(card, "Level", "", 30, Color.white, TextAlignmentOptions.TopRight, outlined: true);
                 Anchor(level, new Vector2(0f, 1f), Vector2.one, new Vector2(60, -58), new Vector2(-20, -14));
                 var value = Text(card, "Value", "", 58, Color.white, TextAlignmentOptions.Center, outlined: true);
@@ -416,7 +457,7 @@ namespace DigDeep.EditorTools
         /// 도구 칸 하나: 등급(크게, 왼쪽 위) + 이름(아래). 장착 칸은 "광부 n" 꼬리표와 "빈 칸" 글씨가 붙는다.
         static ToolSlotView Slot(RectTransform parent, string name, bool equip, string tag)
         {
-            var rt = Img(parent, name, equip ? UiArtBuilder.Box : UiArtBuilder.Flat, Color.white, equip ? 1f : 1.3f);
+            var rt = Img(parent, name, equip ? UiArtBuilder.Box : UiArtBuilder.Flat, Color.white, equip ? 1f : 1.3f, tintable: true);
             var img = rt.GetComponent<Image>();
             img.raycastTarget = true;
             var button = rt.gameObject.AddComponent<Button>();
@@ -455,6 +496,13 @@ namespace DigDeep.EditorTools
             const float Pad = 40, Top = -80, CardH = 260;
             var view = sheet.gameObject.AddComponent<RebirthTabView>();
             Set(view, "game", game);
+
+            // 시트 머리(나무 띠) 왼쪽: 가진 환생석
+            var ownedIcon = Icon(sheet, "OwnedIcon", "icon_stone", 52);
+            Anchor(ownedIcon, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(Pad, -64), new Vector2(Pad + 52, -12));
+            var owned = Text(sheet, "Owned", "", 34, Color.white, TextAlignmentOptions.Left, outlined: true);
+            Anchor(owned, new Vector2(0f, 1f), new Vector2(0.6f, 1f), new Vector2(Pad + 64, -66), new Vector2(0, -10));
+            Set(view, "ownedText", owned);
 
             // 환생 줄: 환생석 아이콘, 최고 깊이, 얻을 환생석, 환생 버튼
             var card = Img(sheet, "RebirthCard", UiArtBuilder.Box, Lilac, 1f);
@@ -523,16 +571,17 @@ namespace DigDeep.EditorTools
                 var value = Text(row, "Value", "", 52, Color.white, TextAlignmentOptions.Left, outlined: true);
                 Anchor(value, new Vector2(0f, 0f), new Vector2(1f, 0.5f), new Vector2(160, 20), new Vector2(-300, 4));
 
+                // 줄 높이를 꽉 채우지 않게 위아래·오른쪽에 여백을 둔 버튼 (230×124)
                 var btn = Img(row, "Buy", UiArtBuilder.Box, Pink, 1f);
-                Anchor(btn, new Vector2(1f, 0f), Vector2.one, new Vector2(-280, 18), new Vector2(-22, -14));
+                Anchor(btn, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-266, -58), new Vector2(-36, 66));
                 var button = MakeButton(btn, Pink, PinkDark);
-                var label = Text(btn, "Label", "업그레이드", 30, Color.white, TextAlignmentOptions.Center, outlined: true);
-                Anchor(label, new Vector2(0f, 0.5f), Vector2.one, new Vector2(8, 0), new Vector2(-8, -8));
+                var label = Text(btn, "Label", "업그레이드", 28, Color.white, TextAlignmentOptions.Center, outlined: true);
+                Anchor(label, new Vector2(0f, 0.5f), Vector2.one, new Vector2(8, 2), new Vector2(-8, -6));
                 var price = Img(btn, "Price", UiArtBuilder.Inset, Hex(0x5A2747), 1.8f);
-                Anchor(price, Vector2.zero, new Vector2(1f, 0.5f), new Vector2(22, 26), new Vector2(-22, -4));
-                var pIcon = Icon(price, "Icon", "icon_stone", 48);
-                Anchor(pIcon, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(-8, -24), new Vector2(40, 24));
-                var priceText = Text(price, "Text", "", 30, Color.white, TextAlignmentOptions.Center, outlined: true);
+                Anchor(price, Vector2.zero, new Vector2(1f, 0.5f), new Vector2(20, 20), new Vector2(-20, -2));
+                var pIcon = Icon(price, "Icon", "icon_stone", 40);
+                Anchor(pIcon, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(-6, -20), new Vector2(34, 20));
+                var priceText = Text(price, "Text", "", 28, Color.white, TextAlignmentOptions.Center, outlined: true);
                 Anchor(priceText, Vector2.zero, Vector2.one, new Vector2(36, 0), new Vector2(-6, 0));
 
                 var e = cards.GetArrayElementAtIndex(i);
@@ -613,21 +662,34 @@ namespace DigDeep.EditorTools
         }
 
         /// Art/UI의 틀 그림을 9-slice로. ppuMultiplier가 클수록 모서리·외곽선이 얇아진다 (작은 알약용)
-        static RectTransform Img(Transform parent, string name, string sprite, Color color, float ppuMultiplier)
+        /// 틀은 픽셀 나무 그림(UiArtBuilder.Frame). 크림·흰색 계열(neutral)은 나무 색 그대로 쓰고, 그 밖의 색은
+        /// 흑백 나무 그림을 그 색으로 물들인다. tintable = 실행 중 색이 바뀌는 곳(등급 칸, 눈금 노드)이라 항상 물들인다.
+        /// ppuMultiplier는 예전 128px 그림 기준 값이라 그림 1픽셀 = PixelSize가 되게 나눠 쓴다
+        static RectTransform Img(Transform parent, string name, string sprite, Color color, float ppuMultiplier, bool tintable = false)
         {
             var rt = Rect(parent, name, Vector2.zero, Vector2.one);
             var img = rt.gameObject.AddComponent<Image>();
-            img.sprite = UiArtBuilder.Load(sprite);
+            bool wood = !tintable && sprite != UiArtBuilder.Circle && IsNeutral(color);
+            img.sprite = UiArtBuilder.Frame(sprite, tint: !wood);
             img.type = img.sprite.border == Vector4.zero ? UnityEngine.UI.Image.Type.Simple : UnityEngine.UI.Image.Type.Sliced;
-            img.pixelsPerUnitMultiplier = ppuMultiplier;
-            img.color = color;
+            img.pixelsPerUnitMultiplier = sprite == UiArtBuilder.Stripe ? ppuMultiplier : ppuMultiplier / UiArtBuilder.PixelSize;
+            img.color = wood ? new Color(1f, 1f, 1f, color.a) : color;
             img.raycastTarget = false;
             return rt;
+        }
+
+        /// 크림·흰색처럼 채도가 낮고 밝은 색: 나무 색 그대로 둔다
+        static bool IsNeutral(Color c)
+        {
+            Color.RGBToHSV(c, out _, out float s, out float v);
+            return s < 0.3f && v > 0.7f;
         }
 
         /// 색이 든 아이콘 (물들이지 않는다). 크기는 부모 가운데 기준 정사각형 - 위치는 부르는 쪽에서 다시 잡는다
         static RectTransform Icon(Transform parent, string name, string icon, float size)
         {
+            // 16px 픽셀 아이콘은 정수 배로만 늘려야 픽셀 크기가 고르다
+            if (UiArtBuilder.IsPixelIcon(icon)) size = Mathf.Max(16f, Mathf.Round(size / 16f) * 16f);
             var rt = Rect(parent, name, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-size / 2, -size / 2), new Vector2(size / 2, size / 2));
             var img = rt.gameObject.AddComponent<Image>();
             img.sprite = UiArtBuilder.Load(icon);

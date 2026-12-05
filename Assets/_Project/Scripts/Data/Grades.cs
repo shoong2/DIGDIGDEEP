@@ -9,12 +9,12 @@ namespace DigDeep
 
         public static readonly Color[] Colors =
         {
-            new Color32(0x9A, 0xA0, 0xA6, 255),   // D 회색
-            new Color32(0x4F, 0xB0, 0x6A, 255),   // C 초록
-            new Color32(0x3F, 0x8F, 0xE0, 255),   // B 파랑
-            new Color32(0x9B, 0x59, 0xD6, 255),   // A 보라
-            new Color32(0xF0, 0xA0, 0x20, 255),   // S 주황
-            new Color32(0xEF, 0x5A, 0x3C, 255),   // SS 빨강
+            new Color32(0xA8, 0x74, 0x48, 255),   // D 갈색
+            new Color32(0x9A, 0xA0, 0xA6, 255),   // C 회색
+            new Color32(0x4F, 0xB0, 0x6A, 255),   // B 초록
+            new Color32(0x3F, 0x8F, 0xE0, 255),   // A 파랑
+            new Color32(0xF2, 0xC2, 0x3A, 255),   // S 금색
+            new Color32(0xE0, 0x3C, 0x3C, 255),   // SS 빨강
             new Color32(0xE8, 0x35, 0x8F, 255),   // SSS 분홍
             new Color32(0x22, 0x22, 0x22, 255),   // X 검정
         };

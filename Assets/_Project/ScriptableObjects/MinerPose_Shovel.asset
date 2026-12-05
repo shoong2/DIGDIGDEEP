@@ -37,5 +37,7 @@ MonoBehaviour:
     forward: -0.05
     up: 0.05
     tilt: 85
+  tossTime: 0.5
+  bladeTip: 0.42
   freezePreview: 0
   previewTime: -1

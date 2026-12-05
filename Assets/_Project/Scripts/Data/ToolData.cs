@@ -23,5 +23,12 @@ namespace DigDeep
         public ToolPatternKind pattern = ToolPatternKind.Single;
         [Tooltip("암반(3단계)에서는 패턴 대신 이 배율로 친다")]
         public float bossMultiplier = 1f;
+
+        [Header("도구 탭 아이콘 (광부 손의 그림과 같은 것)")]
+        public Sprite iconHandle;
+        [Tooltip("회색 날 그림. 등급색으로 물들인다")]
+        public Sprite iconHead;
+        [Tooltip("칸 안에서 아이콘 위치 조정 (그림 픽셀 단위, +x 오른쪽 · +y 위). 장착 칸·인벤토리 칸 모두 같은 비율로 옮겨진다")]
+        public Vector2 iconOffset;
     }
 }

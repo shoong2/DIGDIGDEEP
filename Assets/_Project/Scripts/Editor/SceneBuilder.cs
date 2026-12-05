@@ -64,7 +64,7 @@ namespace DigDeep.EditorTools
             BlockSkin skin = Skin();
             _font = LoadOrCreateFont();
             _outlineFont = LoadOrCreateOutlineFont();
-            _outline = LoadOrCreateOutlineMaterial(_outlineFont, OutlineMatPath, 0.45f, 0.25f, -0.45f, 0.3f);
+            _outline = LoadOrCreateOutlineMaterial(_outlineFont, OutlineMatPath, 0.2f, 0.2f, -0.45f, 0.3f);
             _outlineSmall = LoadOrCreateOutlineMaterial(_outlineFont, OutlineSmallMatPath, 0.2f, 0.22f, -0.35f, 0.15f);
             UiArtBuilder.Ensure();
 
@@ -86,7 +86,7 @@ namespace DigDeep.EditorTools
             var hits = new GameObject("HitFeedback").AddComponent<HitFeedback>();
             Set(miners, "game", game); Set(miners, "font", _font);
             SetArray(miners, "minerPrefabs", MinerPrefabBuilder.LoadOrBuildAll());
-            Set(hits, "game", game); Set(hits, "font", _font);
+            Set(hits, "game", game); Set(hits, "font", _outlineFont); Set(hits, "fontMaterial", _outline);
             var rings = new GameObject("BlastRings").AddComponent<BlastRingView>();
             Set(rings, "game", game);
             // 연출: 이벤트만 구독하므로 지워도 게임은 돈다
@@ -111,6 +111,13 @@ namespace DigDeep.EditorTools
             Set(markers, "game", game);
             Set(markers, "font", _font);
             RectTransform field = BuildUi(game, sound, cam);
+            // 탭 가속: 지층을 두드리면 잠깐 빨라진다 (게이지는 지층 아래쪽에 스스로 만든다)
+            var tap = field.gameObject.AddComponent<TapBoostView>();
+            Set(tap, "game", game);
+            Set(tap, "worldCamera", cam);
+            Set(tap, "field", field);
+            Set(tap, "font", _outlineFont);
+            Set(tap, "fontMaterial", _outline);
 
             Set(strata, "game", game);
             Set(strata, "worldCamera", cam);
@@ -184,6 +191,10 @@ namespace DigDeep.EditorTools
                 t.pattern = pattern;
             }
             if (isNew || t.bossMultiplier <= 0f) t.bossMultiplier = boss;
+            // 아이콘: 광부가 드는 그림 (Art/Miner/{이름}_handle·_head). 비어 있을 때만 채운다
+            string art = "Assets/_Project/Art/Miner/" + file.Substring("Tool_".Length).ToLowerInvariant();
+            if (t.iconHandle == null) t.iconHandle = AssetDatabase.LoadAssetAtPath<Sprite>(art + "_handle.png");
+            if (t.iconHead == null) t.iconHead = AssetDatabase.LoadAssetAtPath<Sprite>(art + "_head.png");
             EditorUtility.SetDirty(t);
             AssetDatabase.SaveAssets();
             return t;
@@ -198,12 +209,12 @@ namespace DigDeep.EditorTools
             {
                 skin.layers = new[]
                 {
-                    LayerSkin("Dirt", Color.white),                     // 흙층
-                    LayerSkin("Stone", Color.white),                    // 자갈층
-                    LayerSkin("Sand", new Color(0.88f, 0.84f, 0.76f)),  // 석회암층 (그림이 밝아 눈부시지 않게)
-                    LayerSkin("Stone", new Color(0.62f, 0.58f, 0.68f)), // 현무암층
-                    LayerSkin("Stone", new Color(0.95f, 0.55f, 0.45f)), // 화산층
-                    LayerSkin("Stone", new Color(0.70f, 0.80f, 1.00f)), // 수정층
+                    LayerSkin("PackedMud16", Color.white),  // 흙층
+                    LayerSkin("Gravel16", Color.white),     // 자갈층
+                    LayerSkin("Stone", Color.white),        // 화강암층
+                    LayerSkin("Tuff16", Color.white),       // 응회암층
+                    LayerSkin("Deepslate16", Color.white),  // 심층암층
+                    LayerSkin("Bedrock16", Color.white),    // 기반암층
                 };
             }
             if (skin.ores == null || skin.ores.Length == 0)

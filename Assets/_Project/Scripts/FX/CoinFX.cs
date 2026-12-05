@@ -17,7 +17,7 @@ namespace DigDeep
         const int MaxLive = 40;
         const float MinDuration = 0.3f, MaxDuration = 0.55f;
         const float Scatter = 0.3f;        // 시작점을 칸 단위로 살짝 흩는다
-        const float CoinSize = 34f;        // 캔버스 기준 해상도 단위
+        const float CoinSize = 56f;        // 캔버스 기준 해상도 단위. 광부·숫자 사이에서도 보이게 크게
         const float IconPunch = 1.25f;
         const float IconRecover = 10f;
 
@@ -27,6 +27,8 @@ namespace DigDeep
         [SerializeField] Camera worldCamera;
         [Tooltip("코인이 날아갈 HUD 골드 아이콘. 도착할 때 살짝 튄다")]
         [SerializeField] RectTransform goldIcon;
+        [Tooltip("코인 그림 (HUD 골드 아이콘과 같은 픽셀 코인). 비우면 노란 동그라미")]
+        [SerializeField] Sprite coinSprite;
 
         class Coin { public RectTransform rt; public Vector3 from; public float t, dur; }
 
@@ -91,8 +93,9 @@ namespace DigDeep
             var rt = (RectTransform)go.transform;
             rt.sizeDelta = new Vector2(CoinSize, CoinSize);
             var img = go.AddComponent<Image>();
-            img.sprite = RuntimeSprites.Circle;
-            img.color = CoinColor;
+            img.sprite = coinSprite != null ? coinSprite : RuntimeSprites.Circle;
+            img.color = coinSprite != null ? Color.white : CoinColor;
+            img.preserveAspect = true;
             img.raycastTarget = false;
             return new Coin { rt = rt };
         }
