@@ -5,7 +5,7 @@ using UnityEngine;
 namespace DigDeep
 {
     /// <summary>
-    /// 지층 단면을 그린다: 블록 풀, 하늘·잔디, 카메라 위치.
+    /// 지층 단면을 그린다: 블록 풀, 카메라 위치. 뒤 배경은 <see cref="MineBackdropView"/>가 0m 위까지 덮는다.
     /// 월드 좌표: 칸 (d, c)의 중앙 = (c + 0.5 - cols/2, -d - 0.5). 행 d의 윗면은 y = -d.
     /// 블록은 현재 행부터 아래로 <see cref="RowsBelow"/>행까지만 존재한다. 위쪽은 파낸 터널(배경색).
     /// </summary>
@@ -17,9 +17,6 @@ namespace DigDeep
         const float DarkenMax = 0.6f;
         const float CameraFollow = 8f;
         /// 현재 행 윗면이 필드 위에서 이 비율 지점에 온다
-
-        static readonly Color SkyColor = new Color32(0x8F, 0xD0, 0xFF, 255);
-        static readonly Color GrassColor = new Color32(0x5B, 0xB0, 0x4F, 255);
 
         [SerializeField] GameController game;
         [SerializeField] Camera worldCamera;
@@ -50,8 +47,7 @@ namespace DigDeep
         {
             _session = game.Session;
             _pool = new SimplePool<BlockView>(BlockView.Create(transform), transform, (RowsBelow + 1) * _session.Config.cols);
-            _bedrock = BedrockView.Create(transform, _session.Config.cols, font);
-            BuildBackdrop();
+            _bedrock = BedrockView.Create(transform, _session.Config.cols, skin.bedrock, font);
 
             _session.OnBlockHit += HandleHit;
             _session.OnDepthChanged += HandleDepthChanged;
@@ -78,25 +74,6 @@ namespace DigDeep
             foreach (int d in _drop) ReleaseRow(d);
             _cam = _session.State.depth;
             SyncWindow();
-        }
-
-        void BuildBackdrop()
-        {
-            float width = _session.Config.cols + 2f;
-            Backdrop("Sky", SkyColor, new Vector3(0f, 25f, 0f), new Vector3(width, 50f, 1f));
-            Backdrop("Grass", GrassColor, new Vector3(0f, 0.1f, 0f), new Vector3(width, 0.2f, 1f));
-        }
-
-        void Backdrop(string name, Color color, Vector3 pos, Vector3 scale)
-        {
-            var go = new GameObject(name);
-            go.transform.SetParent(transform, false);
-            go.transform.localPosition = pos;
-            go.transform.localScale = scale;
-            var sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = RuntimeSprites.Square;
-            sr.color = color;
-            sr.sortingOrder = -10;
         }
 
         // ─────────────────────────── 블록 창 ───────────────────────────
@@ -178,7 +155,7 @@ namespace DigDeep
             if (hit.bedrock)
             {
                 if (_bedrock.Depth != hit.depth) return;
-                if (hit.destroyed) { _bedrock.Hide(); return; }
+                if (hit.destroyed) { _bedrock.Break(); return; }
                 BlockData rock = _session.Strata.GetRow(hit.depth).blocks[0];
                 _bedrock.PlayHit();
                 _bedrock.SetHp((float)(rock.hp / rock.maxHp));

@@ -24,6 +24,8 @@ namespace DigDeep
         public Sprite[] ores;
         [Tooltip("0m 행 흙 블록 (잔디 덮인 흙)")]
         public Sprite surface;
+        [Tooltip("암반 바위 그림. 가로로 이어 깐다 (Mesh Type이 Full Rect여야 한다)")]
+        public Sprite bedrock;
 
         /// 광석은 지층과 상관없이 광석 그림, 흙은 지층 그림 (0m은 잔디)
         public Sprite SpriteFor(int layerIndex, int oreIndex, int depth)
