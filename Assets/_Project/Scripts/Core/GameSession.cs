@@ -176,7 +176,9 @@ namespace DigDeep
                 double gold = baseGold * Formulas.MoneyMultiplier(Config, State);
                 State.cash += gold;
                 _lastGold = gold;
-                _earnedThisSecond += gold;
+                // 초당 골드(오프라인 보상 기준)는 탭 가속을 뺀 방치 수입으로 잰다:
+                // 가속 중에는 그만큼 자주 치므로 지금 배율로 나눠 평소 속도로 되돌린다
+                _earnedThisSecond += gold / SpeedBoost;
                 State.gems += gems;
                 if (hit.bedrock) OnBedrockBroken?.Invoke(depth, gems);
             }

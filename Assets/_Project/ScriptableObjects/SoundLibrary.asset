@@ -134,5 +134,5 @@ MonoBehaviour:
     pitchJitter: 0.05
     minInterval: 0.06
     maxVoices: 3
-  bgm: {fileID: 8300000, guid: 1953e6dbb26450748b800420990f0451, type: 3}
+  bgm: {fileID: 8300000, guid: d56a87221bb21844ca42eb554778016e, type: 3}
   bgmVolume: 0.35

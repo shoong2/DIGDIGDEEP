@@ -82,6 +82,10 @@ namespace DigDeep.EditorTools
             SetArray(game, "tools", tools);
 
             var strata = new GameObject("Strata").AddComponent<StrataView>();
+            // 파낸 갱도 뒤 배경: 그림 두 장을 번갈아 이어 깔고 블록보다 느리게 움직인다
+            var backdrop = new GameObject("MineBackdrop").AddComponent<MineBackdropView>();
+            Set(backdrop, "worldCamera", cam);
+            SetArray(backdrop, "tiles", new Object[] { BackgroundArt("mine_a"), BackgroundArt("mine_b") });
             var miners = new GameObject("Miners").AddComponent<MinerView>();
             var hits = new GameObject("HitFeedback").AddComponent<HitFeedback>();
             Set(miners, "game", game); Set(miners, "font", _font);
@@ -220,12 +224,21 @@ namespace DigDeep.EditorTools
             if (skin.ores == null || skin.ores.Length == 0)
                 skin.ores = new[] { null, Art("Coal"), Art("Iron"), Art("Gold"), Art("Diamond") };
             if (skin.surface == null) skin.surface = Art("Grass");
+            if (skin.bedrock == null) skin.bedrock = Art("Bedrock16");
             EditorUtility.SetDirty(skin);
             AssetDatabase.SaveAssets();
             return skin;
         }
 
         static BlockSkin.LayerSkin LayerSkin(string art, Color tint) => new BlockSkin.LayerSkin { sprite = Art(art), tint = tint };
+
+        static Sprite BackgroundArt(string name)
+        {
+            string path = Root + "/Art/Background/" + name + ".png";
+            var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            if (sprite == null) throw new System.InvalidOperationException("배경 그림이 없습니다: " + path);
+            return sprite;
+        }
 
         static Sprite Art(string name)
         {

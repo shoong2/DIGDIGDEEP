@@ -48,6 +48,7 @@ namespace DigDeep
             _session.OnBlast += HandleBlast;
             _session.OnBedrockBroken += HandleBedrock;
             _session.OnRebirth += HandleRebirth;
+            BedrockView.Cracked += HandleCrack;
         }
 
         void OnDestroy()
@@ -56,6 +57,7 @@ namespace DigDeep
             _session.OnBlast -= HandleBlast;
             _session.OnBedrockBroken -= HandleBedrock;
             _session.OnRebirth -= HandleRebirth;
+            BedrockView.Cracked -= HandleCrack;
         }
 
         void HandleBlast(int depth, int col)
@@ -66,6 +68,10 @@ namespace DigDeep
         }
 
         void HandleBedrock(int depth, int gems) => Shake(bedrock);
+
+        /// 암반에 금이 한 단계 더 갔을 때: 깨질 때보다 약하게, 단계가 갈수록 조금 세게
+        void HandleCrack(int stage, Vector3 at)
+            => Shake(new ShakeSetting { duration = 0.15f, amplitude = 0.05f + 0.025f * stage, frequency = 28f });
 
         void HandleRebirth(int gain) => _left = 0f;
 

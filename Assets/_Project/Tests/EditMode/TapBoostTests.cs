@@ -70,5 +70,33 @@ namespace DigDeep.Tests
             Assert.Greater(idle, 0);
             Assert.Greater(boosted, idle * 1.6f, $"가속 {boosted}회 vs 기본 {idle}회");
         }
+
+        [Test]
+        public void Tapping_does_not_inflate_offline_income_rate()
+        {
+            // 최대 가속(×2)을 유지한 채, cps가 갱신될 때마다(약 1초) 그 사이 기록된 수입과 실제로 번 골드를 비교한다.
+            // cps = 이전×0.8 + 기록×0.2 이므로 기록 = (새 cps − 이전×0.8) / 0.2
+            var g = NewSession();
+            for (int i = 0; i < 100; i++) g.Tap();
+            double earned = 0, earnedTotal = 0, recordedTotal = 0;
+            g.OnGoldEarned += (_, gold) => earned += gold;
+            double prev = g.State.cps;
+            for (int i = 0; i < 400; i++)   // 20초
+            {
+                g.Tap();
+                g.Tick(0.05f);
+                if (g.State.cps != prev)
+                {
+                    recordedTotal += (g.State.cps - prev * 0.8) / 0.2;
+                    earnedTotal += earned;
+                    earned = 0;
+                    prev = g.State.cps;
+                }
+            }
+            Assert.Greater(earnedTotal, 0);
+            Assert.AreEqual(_cfg.tapMaxBoost, g.SpeedBoost, 1e-6);
+            Assert.AreEqual(earnedTotal / _cfg.tapMaxBoost, recordedTotal, earnedTotal * 0.1,
+                $"실제 {earnedTotal:0.##} 중 cps에 기록된 것 {recordedTotal:0.##}: 가속분은 오프라인 보상 기준에서 빠져야 한다");
+        }
     }
 }

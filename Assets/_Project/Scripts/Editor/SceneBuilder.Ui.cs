@@ -58,8 +58,8 @@ namespace DigDeep.EditorTools
             canvasGo.AddComponent<GraphicRaycaster>();
             var canvasRt = (RectTransform)canvasGo.transform;
 
-            // 노치 쪽은 터널 색으로 덮고, 홈 바 쪽은 게임 화면이 그대로 보이게 둔다
-            var topFill = Plain(canvasRt, "TopFill", Tunnel);
+            // 노치·펀치홀 쪽도 게임 화면(갱도 배경)이 그대로 보이게 투명하게 둔다
+            var topFill = Plain(canvasRt, "TopFill", Color.clear);
             var bottomFill = Plain(canvasRt, "BottomFill", Color.clear);
             var safe = Rect(canvasRt, "SafeArea", Vector2.zero, Vector2.one);
             var safeArea = safe.gameObject.AddComponent<SafeArea>();
@@ -86,6 +86,7 @@ namespace DigDeep.EditorTools
             Set(coins, "goldIcon", goldIcon);
             Set(coins, "coinSprite", UiArtBuilder.Load("icon_gold"));
             BuildOfflinePopup(canvasRt, game);
+            BuildQuitPopup(canvasRt, game);
             return field;
         }
 
@@ -647,6 +648,41 @@ namespace DigDeep.EditorTools
             Set(view, "root", dim.gameObject);
             Set(view, "bodyText", body);
             Set(view, "okButton", ok);
+        }
+
+        /// 뒤로가기 → "게임을 종료할까요?" (종료 / 계속하기). 오프라인 팝업보다 위에 뜬다
+        internal static void BuildQuitPopup(RectTransform canvas, GameController game)
+        {
+            var holder = Rect(canvas, "QuitPopup", Vector2.zero, Vector2.one);
+            var view = holder.gameObject.AddComponent<QuitPopupView>();
+
+            var dim = Plain(holder, "Modal", new Color(0f, 0f, 0f, 0.55f));
+            Stretch(dim);
+            dim.GetComponent<Image>().raycastTarget = true;   // 뒤의 버튼이 눌리지 않게 막는다
+            var box = Img(dim, "Box", UiArtBuilder.Box, Cream, 1f);
+            Anchor(box, new Vector2(0.08f, 0.5f), new Vector2(0.92f, 0.5f), new Vector2(0, -220), new Vector2(0, 220));
+            var title = Text(box, "Title", "게임을 종료할까요?", 56, Color.white, TextAlignmentOptions.Center, outlined: true);
+            Anchor(title, new Vector2(0f, 1f), Vector2.one, new Vector2(30, -150), new Vector2(-30, -50));
+            var body = Text(box, "Body", "진행 상황은 저장돼요", 40, Ink, TextAlignmentOptions.Center);
+            Anchor(body, new Vector2(0f, 1f), Vector2.one, new Vector2(40, -230), new Vector2(-40, -150));
+
+            var cancelRt = Img(box, "Cancel", UiArtBuilder.Box, Green, 1f);
+            Anchor(cancelRt, new Vector2(0.06f, 0f), new Vector2(0.48f, 0f), new Vector2(0, 50), new Vector2(0, 186));
+            var cancel = MakeButton(cancelRt, Green, GreenDark);
+            var cancelText = Text(cancelRt, "Label", "계속하기", 46, Color.white, TextAlignmentOptions.Center, outlined: true);
+            Anchor(cancelText, Vector2.zero, Vector2.one, new Vector2(0, 12), Vector2.zero);
+
+            var quitRt = Img(box, "Quit", UiArtBuilder.Box, Red, 1f);
+            Anchor(quitRt, new Vector2(0.52f, 0f), new Vector2(0.94f, 0f), new Vector2(0, 50), new Vector2(0, 186));
+            var quit = MakeButton(quitRt, Red, Hex(0xC94A45));
+            var quitText = Text(quitRt, "Label", "종료", 46, Color.white, TextAlignmentOptions.Center, outlined: true);
+            Anchor(quitText, Vector2.zero, Vector2.one, new Vector2(0, 12), Vector2.zero);
+
+            Set(view, "game", game);
+            Set(view, "sheets", canvas.GetComponentInChildren<SheetController>(true));
+            Set(view, "root", dim.gameObject);
+            Set(view, "quitButton", quit);
+            Set(view, "cancelButton", cancel);
         }
 
         // ─────────────────────────── 도우미 ───────────────────────────
