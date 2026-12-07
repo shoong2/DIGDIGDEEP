@@ -33,7 +33,7 @@
 EditMode 테스트 90개가 강화·뽑기·합성·환생·영구 강화 규칙과 밸런스 의도(도구 역할 분리, 회차 단축 등)를 검사합니다.
 
 - 에디터: **Window → General → Test Runner → EditMode → Run All**
-- 폴더: `Assets/_Project/Tests/EditMode` (필수 요소 ①~④별로 `Stage1Tests` ~ `Stage4Tests`, 탭 가속은 `TapBoostTests`)
+- 폴더: `Assets/_Project/Tests/EditMode`
 
 ## 코드 구조
 
